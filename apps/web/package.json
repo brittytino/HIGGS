@@ -1,0 +1,41 @@
+{
+  "name": "@helix/web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@helix/types": "workspace:*",
+    "next": "16.2.12",
+    "react": "19.2.4",
+    "react-dom": "19.2.4",
+    "next-auth": "^5.0.0-beta.28",
+    "socket.io-client": "^4.8.1",
+    "clsx": "^2.1.1",
+    "lucide-react": "^0.468.0",
+    "class-variance-authority": "^0.7.1",
+    "tailwind-merge": "^2.5.5",
+    "d3": "^7.9.0",
+    "cytoscape": "^3.31.0",
+    "zod": "^3.23.8",
+    "react-hook-form": "^7.54.2",
+    "@hookform/resolvers": "^3.10.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "@types/d3": "^7.4.3",
+    "@types/cytoscape": "^3.21.9",
+    "eslint": "^9",
+    "eslint-config-next": "16.2.12",
+    "tailwindcss": "^4",
+    "typescript": "^5"
+  }
+}

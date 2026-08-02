@@ -1,0 +1,174 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ─── Enums ────────────────────────────────────────────────────────────────────
+
+enum Mode {
+  COMPANY
+  STUDENT
+  INSTITUTION_ADMIN
+}
+
+enum OrgType {
+  COMPANY
+  INSTITUTION
+}
+
+enum SourceType {
+  CLOUDINARY_FILE
+  GITHUB
+  PROJECT_DOC
+  CERTIFICATION
+  EXPERIENCE
+}
+
+enum JobStatus {
+  PENDING
+  PROCESSING
+  COMPLETED
+  FAILED
+}
+
+// ─── Models ───────────────────────────────────────────────────────────────────
+
+model User {
+  id            String    @id @default(cuid())
+  email         String    @unique
+  name          String?
+  passwordHash  String?   // null for OAuth-only users
+  mode          Mode      @default(STUDENT)
+  orgId         String?
+
+  // GitHub OAuth — token is AES-256 encrypted at rest
+  githubToken         String?   // encrypted
+  githubUserId        String?
+  githubUsername      String?
+  githubAvatarUrl     String?
+  githubTokenScopes   String[]  @default([])
+  githubLastSyncedAt  DateTime?
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  // Relations
+  organization  Organization?   @relation(fields: [orgId], references: [id])
+  evidenceRecords EvidenceRecord[]
+  experienceEntries ExperienceEntry[]
+  auditLogs     AuditLog[]
+  sessions      Session[]
+
+  @@map("users")
+}
+
+model Organization {
+  id        String    @id @default(cuid())
+  name      String
+  type      OrgType
+  domain    String?   @unique // e.g. "acme.com" for SSO
+  logoUrl   String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  users     User[]
+
+  @@map("organizations")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  userId       String
+  refreshToken String   @unique
+  expiresAt    DateTime
+  ipAddress    String?
+  userAgent    String?
+  createdAt    DateTime @default(now())
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model EvidenceRecord {
+  id            String      @id @default(cuid())
+  userId        String
+  sourceType    SourceType
+  cloudinaryId  String?     // Cloudinary public_id
+  cloudinaryUrl String?     // Cloudinary secure_url
+  status        JobStatus   @default(PENDING)
+  jobId         String?     // BullMQ job ID for tracking
+  graphNodeId   String?     // Neo4j node ID (set after ingestion)
+  metadata      Json?       // source-specific metadata
+  errorMessage  String?     // populated on FAILED status
+  processingStartedAt DateTime?
+  processingCompletedAt DateTime?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([status])
+  @@index([sourceType])
+  @@map("evidence_records")
+}
+
+model ExperienceEntry {
+  id          String    @id @default(cuid())
+  userId      String
+  role        String
+  company     String
+  startDate   DateTime
+  endDate     DateTime?
+  isCurrent   Boolean   @default(false)
+  description String?
+  skills      String[]  @default([])
+  graphNodeId String?   // Neo4j node ID
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("experience_entries")
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String
+  action    String   // e.g. "GITHUB_CONNECTED", "EVIDENCE_UPLOADED", "TOKEN_REVOKED"
+  resourceType String? // e.g. "EvidenceRecord", "User"
+  resourceId String?
+  metadata  Json?
+  ipAddress String?
+  createdAt DateTime @default(now())
+
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([action])
+  @@map("audit_logs")
+}
+
+model IndustryBenchmark {
+  id                String   @id @default(cuid())
+  roleName          String
+  roleCategory      String   // maps to RoleBenchmark.roleCategory
+  weightedTargets   Json     // RoleBenchmarkTarget[]
+  version           Int      @default(1)
+  participantCount  Int      @default(0)
+  benchmarkUpdatedAt DateTime @default(now())
+  createdAt         DateTime @default(now())
+
+  @@unique([roleCategory, version])
+  @@index([roleCategory])
+  @@map("industry_benchmarks")
+}

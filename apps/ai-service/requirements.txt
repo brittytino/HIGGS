@@ -1,0 +1,19 @@
+fastapi
+uvicorn[standard]
+pydantic
+pydantic-settings
+neo4j
+python-dotenv
+httpx
+
+# OCR
+pytesseract
+Pillow
+pdf2image
+
+# ML
+numpy
+torch
+transformers
+sentence-transformers
+
