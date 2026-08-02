@@ -1,8 +1,8 @@
 import { Module } from "@nestjs/common";
-import { HelixGateway } from "./helix.gateway";
+import { HiggsGateway } from "./higgs.gateway";
 
 @Module({
-  providers: [HelixGateway],
-  exports: [HelixGateway],
+  providers: [HiggsGateway],
+  exports: [HiggsGateway],
 })
 export class GatewayModule {}

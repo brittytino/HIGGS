@@ -4,7 +4,7 @@ try:
 except ImportError:
     pipeline = None
 
-logger = logging.getLogger("helix.ner")
+logger = logging.getLogger("higgs.ner")
 
 class NERService:
     def __init__(self):

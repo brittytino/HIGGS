@@ -75,7 +75,7 @@ npx pnpm dev
 
 ## 🤝 Contributing Guide
 
-We welcome contributions from the community! Because Helix is a complex polyglot monorepo, please follow these guidelines:
+We welcome contributions from the community! Because HIGGS is a complex polyglot monorepo, please follow these guidelines:
 
 ### Branching Strategy
 - `main`: The stable production branch.
@@ -97,7 +97,7 @@ We welcome contributions from the community! Because Helix is a complex polyglot
 If you modify the Neo4j schema or node relationships, please update the Knowledge Graph architecture docs in `Project.md` to keep our team in sync.
 
 ## License
-**PROPRIETARY & CONFIDENTIAL** — All rights reserved. Not open source. See [LICENSE](file:///mnt/Data/Work's/Grad360%20/Helix/LICENSE) for details.
+**PROPRIETARY & CONFIDENTIAL** — All rights reserved. Not open source. See [LICENSE](file:///mnt/Data/Work's/Grad360%20/HIGGS/LICENSE) for details.
 
 ## Tech Stack
 

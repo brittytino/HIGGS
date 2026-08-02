@@ -35,8 +35,8 @@ async function bootstrap() {
   // ─── Swagger (OpenAPI) ────────────────────────────────────────────────────
   if (process.env.NODE_ENV !== "production") {
     const config = new DocumentBuilder()
-      .setTitle("Helix API")
-      .setDescription("Project Helix — AI Capability Intelligence Platform API")
+      .setTitle("HIGGS API")
+      .setDescription("Project HIGGS — AI Capability Intelligence Platform API")
       .setVersion("1.0")
       .addBearerAuth()
       .build();
@@ -49,7 +49,7 @@ async function bootstrap() {
   // ─── Start ────────────────────────────────────────────────────────────────
   const port = process.env.PORT ?? 3001;
   await app.listen(port);
-  console.log(`🚀 Helix API running on http://localhost:${port}/api/v1`);
+  console.log(`🚀 HIGGS API running on http://localhost:${port}/api/v1`);
 }
 
 bootstrap();

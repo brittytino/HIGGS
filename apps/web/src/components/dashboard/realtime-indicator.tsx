@@ -1,9 +1,9 @@
 "use client";
 
-import { useHelixSocket } from "@/lib/socket";
+import { useHiggsSocket } from "@/lib/socket";
 
 export function RealtimeIndicator() {
-  const { isConnected, lastEvent } = useHelixSocket();
+  const { isConnected, lastEvent } = useHiggsSocket();
 
   return (
     <div className="flex flex-col gap-2 p-3 bg-slate-900/50 border border-slate-800 rounded-lg">

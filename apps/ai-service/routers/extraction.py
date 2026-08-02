@@ -13,7 +13,7 @@ import logging
 from services.extraction_service import ExtractionService
 from services.graph_writer import GraphWriterService
 
-logger = logging.getLogger("helix.extraction")
+logger = logging.getLogger("higgs.extraction")
 router = APIRouter()
 extraction_service = ExtractionService()
 graph_writer = GraphWriterService()

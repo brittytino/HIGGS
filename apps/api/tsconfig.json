@@ -18,9 +18,9 @@
     "forceConsistentCasingInFileNames": true,
     "noFallthroughCasesInSwitch": true,
     "paths": {
-      "@helix/types": ["../../packages/types/src"],
-      "@helix/database": ["../../packages/database/src"],
-      "@helix/graph": ["../../packages/graph/src"]
+      "@higgs/types": ["../../packages/types/src"],
+      "@higgs/database": ["../../packages/database/src"],
+      "@higgs/graph": ["../../packages/graph/src"]
     }
   }
 }

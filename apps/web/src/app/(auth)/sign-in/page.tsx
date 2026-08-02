@@ -4,7 +4,7 @@ import { SignInForm } from "@/components/auth/sign-in-form";
 
 export const metadata: Metadata = {
   title: "Sign In",
-  description: "Sign in to your Helix account",
+  description: "Sign in to your HIGGS account",
 };
 
 export default function SignInPage() {
@@ -19,7 +19,7 @@ export default function SignInPage() {
           >
             H
           </div>
-          <span className="text-lg font-semibold text-white">Helix</span>
+          <span className="text-lg font-semibold text-white">HIGGS</span>
         </div>
         <h1 className="text-2xl font-bold text-white mb-1">Welcome back</h1>
         <p className="text-sm text-slate-400">

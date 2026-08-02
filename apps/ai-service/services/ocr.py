@@ -4,7 +4,7 @@ from PIL import Image
 import httpx
 from io import BytesIO
 
-logger = logging.getLogger("helix.ocr")
+logger = logging.getLogger("higgs.ocr")
 
 class OCRService:
     async def extract_text_from_url(self, image_url: str) -> str:

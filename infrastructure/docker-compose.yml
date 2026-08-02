@@ -1,6 +1,6 @@
 version: "3.9"
 
-# ─── Project Helix — Local Development Infrastructure ─────────────────────────
+# ─── Project HIGGS — Local Development Infrastructure ─────────────────────────
 # Starts: PostgreSQL, Redis, Neo4j
 # Run: pnpm infra:up
 
@@ -8,18 +8,18 @@ services:
   # ─── PostgreSQL ───────────────────────────────────────────────────────────────
   postgres:
     image: postgres:16-alpine
-    container_name: helix-postgres
+    container_name: higgs-postgres
     restart: unless-stopped
     environment:
-      POSTGRES_USER: helix
-      POSTGRES_PASSWORD: helix_dev_password
-      POSTGRES_DB: helix_db
+      POSTGRES_USER: higgs
+      POSTGRES_PASSWORD: higgs_dev_password
+      POSTGRES_DB: higgs_db
     ports:
       - "5432:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U helix -d helix_db"]
+      test: ["CMD-SHELL", "pg_isready -U higgs -d higgs_db"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -27,15 +27,15 @@ services:
   # ─── Redis ────────────────────────────────────────────────────────────────────
   redis:
     image: redis:7-alpine
-    container_name: helix-redis
+    container_name: higgs-redis
     restart: unless-stopped
-    command: redis-server --appendonly yes --requirepass helix_redis_password
+    command: redis-server --appendonly yes --requirepass higgs_redis_password
     ports:
       - "6379:6379"
     volumes:
       - redis_data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "helix_redis_password", "ping"]
+      test: ["CMD", "redis-cli", "-a", "higgs_redis_password", "ping"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -43,10 +43,10 @@ services:
   # ─── Neo4j ────────────────────────────────────────────────────────────────────
   neo4j:
     image: neo4j:5.26-community
-    container_name: helix-neo4j
+    container_name: higgs-neo4j
     restart: unless-stopped
     environment:
-      NEO4J_AUTH: neo4j/helix_neo4j_password
+      NEO4J_AUTH: neo4j/higgs_neo4j_password
       NEO4J_PLUGINS: '["apoc", "graph-data-science"]'
       NEO4J_dbms_security_procedures_unrestricted: "apoc.*,gds.*"
       NEO4J_dbms_memory_heap_initial__size: "512m"
@@ -78,4 +78,4 @@ volumes:
 
 networks:
   default:
-    name: helix-network
+    name: higgs-network

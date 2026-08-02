@@ -1,6 +1,6 @@
 import { Injectable, NotFoundException } from "@nestjs/common";
-import { prisma } from "@helix/database";
-import { upsertPerson } from "@helix/graph";
+import { prisma } from "@higgs/database";
+import { upsertPerson } from "@higgs/graph";
 
 @Injectable()
 export class UserService {

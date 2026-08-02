@@ -12,7 +12,7 @@ import logging
 
 from services.gnn_service import GnnService
 
-logger = logging.getLogger("helix.gnn")
+logger = logging.getLogger("higgs.gnn")
 router = APIRouter()
 gnn_service = GnnService()
 

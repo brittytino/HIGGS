@@ -30,7 +30,7 @@ export default async function SettingsPage() {
             <label className="block text-sm font-medium text-slate-400 mb-1">Name</label>
             <input 
               type="text" 
-              className="helix-input opacity-70" 
+              className="higgs-input opacity-70" 
               defaultValue={session?.user?.name || ""} 
               disabled 
             />
@@ -39,7 +39,7 @@ export default async function SettingsPage() {
             <label className="block text-sm font-medium text-slate-400 mb-1">Email</label>
             <input 
               type="email" 
-              className="helix-input opacity-70" 
+              className="higgs-input opacity-70" 
               defaultValue={session?.user?.email || ""} 
               disabled 
             />

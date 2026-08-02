@@ -7,7 +7,7 @@ router = APIRouter()
 async def health():
     return {
         "status": "healthy",
-        "service": "Helix AI Service",
+        "service": "HIGGS AI Service",
         "layers": {
             "L1_extraction": "operational",
             "L2_gnn": "stub",       # Phase 2: real GNN

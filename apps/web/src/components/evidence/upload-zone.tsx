@@ -32,7 +32,7 @@ export function UploadZone({ sessionToken }: { sessionToken?: string }) {
       formData.append("api_key", apiKey);
       formData.append("timestamp", timestamp.toString());
       formData.append("signature", signature);
-      formData.append("folder", "helix_evidence");
+      formData.append("folder", "higgs_evidence");
 
       const uploadRes = await fetch(
         `https://api.cloudinary.com/v1_1/${cloudName}/auto/upload`,

@@ -11,10 +11,10 @@ import logging
 import time
 from config import settings
 
-logger = logging.getLogger("helix.gnn_service")
+logger = logging.getLogger("higgs.gnn_service")
 
-# Helix competency taxonomy
-HELIX_COMPETENCIES = [
+# HIGGS competency taxonomy
+HIGGS_COMPETENCIES = [
     "Technical_Depth",
     "Systems_Thinking",
     "Problem_Solving",
@@ -157,7 +157,7 @@ class GnnService:
         
         # Simulate node features for Evidence (source) and Competencies (dest)
         # In a real pipeline, we extract the exact subgraph from Neo4j
-        num_nodes = num_evidence + skill_count + len(HELIX_COMPETENCIES)
+        num_nodes = num_evidence + skill_count + len(HIGGS_COMPETENCIES)
         
         # Mock node features & edge indices
         node_features = torch.rand((num_nodes, 16))
@@ -169,11 +169,11 @@ class GnnService:
             preds = self.model(node_features, edge_index)
             
         # Extract the predictions for the competency nodes (last N nodes)
-        comp_preds = preds[-len(HELIX_COMPETENCIES):].squeeze(-1).tolist()
+        comp_preds = preds[-len(HIGGS_COMPETENCIES):].squeeze(-1).tolist()
         
         # Apply standard weights dynamically via PyTorch outputs
         scores = []
-        for idx, competency in enumerate(HELIX_COMPETENCIES):
+        for idx, competency in enumerate(HIGGS_COMPETENCIES):
             # Scale GNN output (0-1) to 0-100 range
             raw_score = min(comp_preds[idx] * 100, 95)
             

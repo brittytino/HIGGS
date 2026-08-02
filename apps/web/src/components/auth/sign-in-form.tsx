@@ -57,7 +57,7 @@ export function SignInForm() {
             type="email"
             placeholder="name@example.com"
             required
-            className="helix-input pl-10"
+            className="higgs-input pl-10"
             disabled={isLoading}
           />
         </div>
@@ -71,7 +71,7 @@ export function SignInForm() {
             type="password"
             placeholder="••••••••"
             required
-            className="helix-input pl-10"
+            className="higgs-input pl-10"
             disabled={isLoading}
           />
         </div>

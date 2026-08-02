@@ -20,7 +20,7 @@ export default function HomePage() {
           <span className="text-white">Resumes describe </span>
           <span className="gradient-text">your past.</span>
           <br />
-          <span className="text-white">Helix </span>
+          <span className="text-white">HIGGS </span>
           <span className="gradient-text">computes your future.</span>
         </h1>
 

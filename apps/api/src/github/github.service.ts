@@ -3,7 +3,7 @@ import { ConfigService } from "@nestjs/config";
 import { InjectQueue } from "@nestjs/bull";
 import { Queue } from "bull";
 import * as crypto from "crypto";
-import { prisma } from "@helix/database";
+import { prisma } from "@higgs/database";
 
 const GITHUB_API_BASE = "https://api.github.com";
 const ENCRYPTION_ALGORITHM = "aes-256-gcm";

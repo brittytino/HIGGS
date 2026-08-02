@@ -4,7 +4,7 @@ try:
 except ImportError:
     SentenceTransformer = None
 
-logger = logging.getLogger("helix.embedding")
+logger = logging.getLogger("higgs.embedding")
 
 class EmbeddingService:
     def __init__(self):

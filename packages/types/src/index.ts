@@ -1,4 +1,4 @@
-// ─── @helix/types — barrel export ──────────────────────────────────────────
+// ─── @higgs/types — barrel export ──────────────────────────────────────────
 
 export * from "./user";
 export * from "./evidence";

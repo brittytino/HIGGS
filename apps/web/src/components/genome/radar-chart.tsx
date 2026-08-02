@@ -54,7 +54,9 @@ export function RadarChart({ data, onNodeClick }: { data: Competency[], onNodeCl
       .style("box-shadow", "0 10px 15px -3px rgba(0, 0, 0, 0.5)");
 
     // Clean up tooltip on unmount
-    const cleanupTooltip = () => d3.selectAll(".radar-tooltip").remove();
+    const cleanupTooltip = () => {
+      d3.selectAll(".radar-tooltip").remove();
+    };
 
     // Draw background grid (webs)
     const levels = 5;

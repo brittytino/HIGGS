@@ -1,5 +1,5 @@
 """
-Project Helix — AI Service (FastAPI)
+Project HIGGS — AI Service (FastAPI)
 Capability Inference Model: Evidence Extraction, GNN Scoring, Narration
 """
 
@@ -17,23 +17,23 @@ logging.basicConfig(
     level=logging.DEBUG if settings.DEBUG else logging.INFO,
     format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
 )
-logger = logging.getLogger("helix.ai-service")
+logger = logging.getLogger("higgs.ai-service")
 
 
 # ─── Lifespan ────────────────────────────────────────────────────────────────
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    logger.info("🧬 Helix AI Service starting up...")
+    logger.info("🧬 HIGGS AI Service starting up...")
     # TODO Phase 2: Load ML models, warm up GNN, connect to Neo4j
     yield
-    logger.info("🧬 Helix AI Service shutting down...")
+    logger.info("🧬 HIGGS AI Service shutting down...")
 
 
 # ─── App ─────────────────────────────────────────────────────────────────────
 
 app = FastAPI(
-    title="Helix AI Service",
+    title="HIGGS AI Service",
     description="Capability Inference Model — Evidence Extraction, GNN Scoring, Narration Layer",
     version="0.1.0",
     docs_url="/api/docs",
@@ -63,7 +63,7 @@ app.include_router(gnn.router, prefix="/api/v1/gnn", tags=["GNN"])
 @app.get("/")
 async def root():
     return {
-        "service": "Helix AI Service",
+        "service": "HIGGS AI Service",
         "version": "0.1.0",
         "status": "operational",
         "layer": "CIM — Capability Inference Model",

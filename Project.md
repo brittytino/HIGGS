@@ -1,25 +1,25 @@
-# Project Helix
+# Project HIGGS
 ## HIGGS — Holistic Intelligence Genome Generation System
 
 **Holistic Intelligence Genome Generation System - A multimodal AI architecture for constructing dynamic Professional Genomes from heterogeneous professional evidence.**
 
 ---
 
-## 0. What Helix Is Not (Positioning, Stated Explicitly)
+## 0. What HIGGS Is Not (Positioning, Stated Explicitly)
 
 Before the architecture — because positioning drives every technical decision below:
 
-- **Helix is not an ATS.** An ATS filters resumes against keywords and pushes candidates through a pipeline. Helix does not filter or reject — it **computes a capability model** of a person that exists independently of any single job application.
-- **Helix is not "a Gen AI wrapper."** Helix does not exist to call a foundation model with a clever prompt and return prose. The intelligence lives in a **proprietary Capability Inference Model (CIM)** — a knowledge-graph-grounded, graph-neural-network-scored, ontology-constrained system. LLMs are used in exactly one place: converting an already-computed, already-scored, already-cited result into natural language. The scoring itself is never delegated to an LLM's free-text judgment.
-- **Helix is not an assessment platform.** There are no timed tests, no MCQs, no pass/fail gates. Every interaction — uploading a certificate, connecting a GitHub account, walking through a live simulation — is a **living, explorable experience** that continuously feeds a person's capability model. Nothing about Helix says "test." Everything about Helix says "discover."
+- **HIGGS is not an ATS.** An ATS filters resumes against keywords and pushes candidates through a pipeline. HIGGS does not filter or reject — it **computes a capability model** of a person that exists independently of any single job application.
+- **HIGGS is not "a Gen AI wrapper."** HIGGS does not exist to call a foundation model with a clever prompt and return prose. The intelligence lives in a **proprietary Capability Inference Model (CIM)** — a knowledge-graph-grounded, graph-neural-network-scored, ontology-constrained system. LLMs are used in exactly one place: converting an already-computed, already-scored, already-cited result into natural language. The scoring itself is never delegated to an LLM's free-text judgment.
+- **HIGGS is not an assessment platform.** There are no timed tests, no MCQs, no pass/fail gates. Every interaction — uploading a certificate, connecting a GitHub account, walking through a live simulation — is a **living, explorable experience** that continuously feeds a person's capability model. Nothing about HIGGS says "test." Everything about HIGGS says "discover."
 
-What Helix *is*: a **proprietary AI capability computation engine** that ingests multi-modal evidence, builds a structured graph of what a person has actually done, benchmarks that graph against real industry role standards, and renders the result as an interactive, dynamic, continuously-updating model — not a scorecard, not a report card, not a resume replacement.
+What HIGGS *is*: a **proprietary AI capability computation engine** that ingests multi-modal evidence, builds a structured graph of what a person has actually done, benchmarks that graph against real industry role standards, and renders the result as an interactive, dynamic, continuously-updating model — not a scorecard, not a report card, not a resume replacement.
 
 ---
 
 ## 1. Core Concept: The Capability Inference Model (CIM)
 
-The CIM is Helix's proprietary core — the thing that is genuinely defensible IP, distinct from prompting a foundation model.
+The CIM is HIGGS's proprietary core — the thing that is genuinely defensible IP, distinct from prompting a foundation model.
 
 **Architecture of the CIM (three layers, not one LLM call):**
 
@@ -48,23 +48,23 @@ flowchart TB
 
 **Why this matters technically:**
 - Layer 1 converts raw evidence (a GitHub repo, a scanned certificate, a project PDF) into structured, typed feature vectors — this is domain-specific model work, not prompting.
-- Layer 2 is where scoring actually happens: a **Graph Neural Network** propagates confidence across the evidence graph (a skill claimed in a resume gains confidence when a connected GitHub repo shows the same skill in practice; it loses confidence when isolated with no corroborating node). This is a trainable, improvable, proprietary model — the more evidence Helix processes across users, the better the propagation weights get.
+- Layer 2 is where scoring actually happens: a **Graph Neural Network** propagates confidence across the evidence graph (a skill claimed in a resume gains confidence when a connected GitHub repo shows the same skill in practice; it loses confidence when isolated with no corroborating node). This is a trainable, improvable, proprietary model — the more evidence HIGGS processes across users, the better the propagation weights get.
 - Layer 3 (LLM) is only allowed to *describe* what Layer 2 already computed. It cannot invent a score. This constraint is enforced structurally (the LLM is given the graph output as a locked JSON payload and instructed to narrate, not evaluate) — this is the difference between "an AI wrapper" and "a proprietary model with an AI-generated explanation layer."
 
 ---
 
 ## 2. Evidence Sources — Full Ingestion Design
 
-Helix accepts five evidence types. Each has its own extraction pipeline feeding the same knowledge graph.
+HIGGS accepts five evidence types. Each has its own extraction pipeline feeding the same knowledge graph.
 
 ### 2.1 File Upload — Cloudinary
-- All user-uploaded files (resumes, portfolios, project write-ups, certificate images/PDFs) are uploaded directly from the browser to **Cloudinary** via signed upload presets (no file ever transits Helix's own servers unprocessed — reduces backend load and attack surface).
+- All user-uploaded files (resumes, portfolios, project write-ups, certificate images/PDFs) are uploaded directly from the browser to **Cloudinary** via signed upload presets (no file ever transits HIGGS's own servers unprocessed — reduces backend load and attack surface).
 - Cloudinary handles: format normalization (HEIC → PNG, multi-page PDF splitting), automatic image optimization, and generates the stable `public_id` used as the evidence node's storage reference in the graph.
-- On upload-complete webhook, Cloudinary notifies Helix's ingestion service, which enqueues the extraction job — **fully async, event-driven**, nothing blocks the UI.
+- On upload-complete webhook, Cloudinary notifies HIGGS's ingestion service, which enqueues the extraction job — **fully async, event-driven**, nothing blocks the UI.
 
 ### 2.2 GitHub Repository Connection — Token-Based
 - User connects via a **GitHub OAuth App** (not a raw PAT paste — token is exchanged and stored encrypted server-side, scoped to `repo:read` and `read:user` only).
-- On connect, Helix pulls: repository list, commit history, language breakdown, README content, PR/issue activity, and commit message patterns.
+- On connect, HIGGS pulls: repository list, commit history, language breakdown, README content, PR/issue activity, and commit message patterns.
 - A **code-understanding embedding model** processes representative code samples (not full repos — sampled diffs and key files) to generate a "demonstrated skill" vector per repository, distinct from the language tags GitHub reports natively.
 - Commit **cadence and pattern analysis** (not just volume) feeds Execution Capability and Adaptability nodes — e.g., how someone responds to a failed CI run, how they refactor, how they write commit messages, is itself evidence.
 - Token can be revoked by the user at any time from their dashboard; revocation immediately halts future syncs but does not delete already-computed graph nodes (evidence provenance is preserved, re-verification is flagged).
@@ -78,7 +78,7 @@ Helix accepts five evidence types. Each has its own extraction pipeline feeding 
 - Certification nodes connect directly to specific competency/skill nodes in the ontology (e.g., "AWS Solutions Architect" → maps to Systems Thinking + specific technical skill nodes with a defined base-confidence weight).
 
 ### 2.5 Experience
-- Structured work-history input (role, company, duration, responsibilities) captured through an **interactive timeline builder** (not a static form) — as the user adds a role, Helix's ontology mapper suggests likely-relevant skill/competency nodes in real time based on role title + description, which the user can confirm, edit, or reject (human-in-the-loop graph construction — increases both accuracy and user trust).
+- Structured work-history input (role, company, duration, responsibilities) captured through an **interactive timeline builder** (not a static form) — as the user adds a role, HIGGS's ontology mapper suggests likely-relevant skill/competency nodes in real time based on role title + description, which the user can confirm, edit, or reject (human-in-the-loop graph construction — increases both accuracy and user trust).
 - Experience nodes are the lowest base-confidence evidence type by design (self-reported, unverifiable at scale) but gain confidence rapidly when corroborated by GitHub activity or project documents from the same period.
 
 ---
@@ -133,15 +133,15 @@ erDiagram
 
 ## 4. Dual-Mode Operation: Company Mode vs Institution Mode
 
-Helix operates in two distinct, dynamically-switchable modes — same core engine, different benchmark targets and different consuming audience.
+HIGGS operates in two distinct, dynamically-switchable modes — same core engine, different benchmark targets and different consuming audience.
 
 ### 4.1 Company Mode
-- Organizations connect Helix to evaluate talent (internal mobility, hiring pipelines, workforce planning) against **role-specific industry benchmarks**.
-- Company admins define which of the top industry roles matter to them; Helix surfaces a **live comparison view**: candidate/employee capability graph overlaid on the role benchmark graph, with gap areas highlighted interactively (click a gap → see exactly which evidence would close it).
+- Organizations connect HIGGS to evaluate talent (internal mobility, hiring pipelines, workforce planning) against **role-specific industry benchmarks**.
+- Company admins define which of the top industry roles matter to them; HIGGS surfaces a **live comparison view**: candidate/employee capability graph overlaid on the role benchmark graph, with gap areas highlighted interactively (click a gap → see exactly which evidence would close it).
 - Aggregate, anonymized view available: **Workforce Capability Heatmap** across a whole team/org, dynamically recalculated as employees add evidence — not a static annual review artifact.
 
 ### 4.2 Institution / Student Mode
-- Universities/bootcamps connect Helix so students build a capability graph *throughout* their program, benchmarked continuously against real industry role standards (not a syllabus-based grade).
+- Universities/bootcamps connect HIGGS so students build a capability graph *throughout* their program, benchmarked continuously against real industry role standards (not a syllabus-based grade).
 - Institutions get a **cohort-level dynamic dashboard**: which competencies the cohort is trending strong/weak in, updated as students upload projects, connect GitHub, complete simulations — this becomes a live curriculum feedback loop, not a one-time report.
 - Students get an individual, explorable genome from day one of enrollment, so "industry readiness" is visible and improvable in real time rather than discovered at graduation.
 
@@ -151,7 +151,7 @@ Mode is set at account creation but the **underlying CIM is identical** — only
 
 ## 5. Industry Benchmark Engine
 
-Helix maintains **dynamic, continuously-updated benchmark graphs** for the top 5 highest-demand professional roles (initial set, expandable):
+HIGGS maintains **dynamic, continuously-updated benchmark graphs** for the top 5 highest-demand professional roles (initial set, expandable):
 
 1. **Software Engineer**
 2. **Data Scientist / Data Analyst**
@@ -170,7 +170,7 @@ Helix maintains **dynamic, continuously-updated benchmark graphs** for the top 5
 
 ## 6. The Interactive Experience Layer
 
-Every part of Helix is designed to be explored, not read.
+Every part of HIGGS is designed to be explored, not read.
 
 | Touchpoint | Interactive Behavior |
 |---|---|

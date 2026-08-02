@@ -1,5 +1,5 @@
 {
-  "name": "@helix/graph",
+  "name": "@higgs/graph",
   "version": "0.1.0",
   "private": true,
   "main": "./src/index.ts",

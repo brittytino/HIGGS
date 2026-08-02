@@ -1,15 +1,15 @@
 @import "tailwindcss";
 
-/* ─── Helix Design System ──────────────────────────────────────────────────── */
+/* ─── HIGGS Design System ──────────────────────────────────────────────────── */
 
 @theme {
   /* Brand Palette */
-  --color-helix-950: #030712;
-  --color-helix-900: #0a0f1e;
-  --color-helix-800: #0f1629;
-  --color-helix-700: #151d35;
-  --color-helix-600: #1e2a4a;
-  --color-helix-500: #2a3a63;
+  --color-higgs-950: #030712;
+  --color-higgs-900: #0a0f1e;
+  --color-higgs-800: #0f1629;
+  --color-higgs-700: #151d35;
+  --color-higgs-600: #1e2a4a;
+  --color-higgs-500: #2a3a63;
 
   --color-accent-primary: #6366f1;    /* Indigo */
   --color-accent-secondary: #8b5cf6;  /* Violet */
@@ -186,7 +186,7 @@ body::before {
 
 /* ─── Input Fields ────────────────────────────────────────────────────────── */
 
-.helix-input {
+.higgs-input {
   width: 100%;
   padding: 0.75rem 1rem;
   font-size: 0.9375rem;
@@ -198,9 +198,9 @@ body::before {
   outline: none;
 }
 
-.helix-input::placeholder { color: #475569; }
+.higgs-input::placeholder { color: #475569; }
 
-.helix-input:focus {
+.higgs-input:focus {
   border-color: rgba(99, 102, 241, 0.6);
   box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12);
 }

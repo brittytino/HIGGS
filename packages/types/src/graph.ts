@@ -104,10 +104,10 @@ export type BenchmarkComparison = z.infer<typeof BenchmarkComparisonSchema>;
 // ─── Ontology ─────────────────────────────────────────────────────────────────
 
 /**
- * The Helix competency ontology — fixed taxonomy version 1.0
+ * The HIGGS competency ontology — fixed taxonomy version 1.0
  * These are the top-level competency domains tracked across all roles.
  */
-export const HELIX_COMPETENCIES = [
+export const HIGGS_COMPETENCIES = [
   "Technical_Depth",
   "Systems_Thinking",
   "Problem_Solving",
@@ -118,6 +118,6 @@ export const HELIX_COMPETENCIES = [
   "Leadership_Collaboration",
 ] as const;
 
-export type HelixCompetency = (typeof HELIX_COMPETENCIES)[number];
+export type HiggsCompetency = (typeof HIGGS_COMPETENCIES)[number];
 
-export const HelixCompetencySchema = z.enum(HELIX_COMPETENCIES);
+export const HiggsCompetencySchema = z.enum(HIGGS_COMPETENCIES);

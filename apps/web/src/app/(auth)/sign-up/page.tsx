@@ -4,7 +4,7 @@ import { SignUpForm } from "@/components/auth/sign-up-form";
 
 export const metadata: Metadata = {
   title: "Get Started",
-  description: "Create your Helix capability genome account",
+  description: "Create your HIGGS capability genome account",
 };
 
 export default function SignUpPage() {
@@ -19,7 +19,7 @@ export default function SignUpPage() {
           >
             H
           </div>
-          <span className="text-lg font-semibold text-white">Helix</span>
+          <span className="text-lg font-semibold text-white">HIGGS</span>
         </div>
         <h1 className="text-2xl font-bold text-white mb-1">Build your genome</h1>
         <p className="text-sm text-slate-400">

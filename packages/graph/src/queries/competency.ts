@@ -50,7 +50,7 @@ export async function upsertCompetencyNode(params: {
 }
 
 /**
- * Link SkillNodes to CompetencyNodes based on the Helix ontology.
+ * Link SkillNodes to CompetencyNodes based on the HIGGS ontology.
  */
 export async function linkSkillsToCompetencies(params: {
   skillOntologyRef: string;

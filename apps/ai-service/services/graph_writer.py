@@ -2,7 +2,7 @@ import logging
 from neo4j import AsyncGraphDatabase
 from config import settings
 
-logger = logging.getLogger("helix.graph_writer")
+logger = logging.getLogger("higgs.graph_writer")
 
 class GraphWriterService:
     """

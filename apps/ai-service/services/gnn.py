@@ -9,7 +9,7 @@ except ImportError:
 import logging
 import math
 
-logger = logging.getLogger("helix.gnn")
+logger = logging.getLogger("higgs.gnn")
 
 class SimpleGraphSAGE(nn.Module):
     """

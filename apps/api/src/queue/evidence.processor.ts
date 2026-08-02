@@ -1,10 +1,10 @@
 import { Process, Processor } from "@nestjs/bull";
 import { Logger } from "@nestjs/common";
 import { Job } from "bull";
-import { prisma } from "@helix/database";
-import { createEvidenceNode } from "@helix/graph";
+import { prisma } from "@higgs/database";
+import { createEvidenceNode } from "@higgs/graph";
 import { AiClientService } from "../ai-client/ai-client.service";
-import { HelixGateway } from "../gateway/helix.gateway";
+import { HiggsGateway } from "../gateway/higgs.gateway";
 
 export interface EvidenceJobPayload {
   userId: string;
@@ -21,7 +21,7 @@ export class EvidenceProcessor {
 
   constructor(
     private readonly aiClient: AiClientService,
-    private readonly gateway: HelixGateway
+    private readonly gateway: HiggsGateway
   ) {}
 
   @Process("process-evidence")

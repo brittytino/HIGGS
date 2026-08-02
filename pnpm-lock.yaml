@@ -19,13 +19,13 @@ importers:
 
   apps/api:
     dependencies:
-      '@helix/database':
+      '@higgs/database':
         specifier: workspace:*
         version: link:../../packages/database
-      '@helix/graph':
+      '@higgs/graph':
         specifier: workspace:*
         version: link:../../packages/graph
-      '@helix/types':
+      '@higgs/types':
         specifier: workspace:*
         version: link:../../packages/types
       '@nestjs/bull':
@@ -128,7 +128,7 @@ importers:
 
   apps/web:
     dependencies:
-      '@helix/types':
+      '@higgs/types':
         specifier: workspace:*
         version: link:../../packages/types
       '@hookform/resolvers':

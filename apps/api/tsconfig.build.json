@@ -1,5 +1,5 @@
 {
-  "name": "@helix/api",
+  "name": "@higgs/api",
   "version": "0.1.0",
   "compilerOptions": {
     "module": "commonjs",

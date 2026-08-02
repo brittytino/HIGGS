@@ -18,19 +18,19 @@ import { Server, Socket } from "socket.io";
   },
   namespace: "/ws",
 })
-export class HelixGateway
+export class HiggsGateway
   implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect
 {
   @WebSocketServer()
   server: Server;
 
-  private readonly logger = new Logger(HelixGateway.name);
+  private readonly logger = new Logger(HiggsGateway.name);
 
   // userId → Set of socketIds
   private userSockets = new Map<string, Set<string>>();
 
   afterInit(server: Server) {
-    this.logger.log("🔌 Helix WebSocket Gateway initialized");
+    this.logger.log("🔌 HIGGS WebSocket Gateway initialized");
   }
 
   handleConnection(client: Socket) {
@@ -59,13 +59,13 @@ export class HelixGateway
     if (!socketIds) return;
 
     for (const socketId of socketIds) {
-      this.server.to(socketId).emit("helix:event", event);
+      this.server.to(socketId).emit("higgs:event", event);
     }
   }
 
   // ─── Subscribe: client joining their room ─────────────────────────────────
 
-  @SubscribeMessage("helix:join")
+  @SubscribeMessage("higgs:join")
   handleJoin(
     @MessageBody() data: { userId: string },
     @ConnectedSocket() client: Socket

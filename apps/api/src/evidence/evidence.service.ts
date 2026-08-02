@@ -3,7 +3,7 @@ import { ConfigService } from "@nestjs/config";
 import { InjectQueue } from "@nestjs/bull";
 import { Queue } from "bull";
 import { v2 as cloudinary } from "cloudinary";
-import { prisma } from "@helix/database";
+import { prisma, EvidenceRecord } from "@higgs/database";
 import { CreateEvidenceDto } from "./dto/create-evidence.dto";
 
 @Injectable()
@@ -24,7 +24,7 @@ export class EvidenceService {
 
   async generateUploadSignature(userId: string, evidenceType: string) {
     const timestamp = Math.round(new Date().getTime() / 1000);
-    const folder = `helix/${userId}/${evidenceType}`;
+    const folder = `higgs/${userId}/${evidenceType}`;
 
     const paramsToSign = {
       timestamp,
@@ -110,7 +110,10 @@ export class EvidenceService {
 
   // ─── Create Evidence Record (manual) ─────────────────────────────────────
 
-  async createEvidenceRecord(userId: string, dto: CreateEvidenceDto) {
+  async createEvidenceRecord(
+    userId: string,
+    dto: CreateEvidenceDto
+  ): Promise<EvidenceRecord & { jobId?: string | number }> {
     const record = await prisma.evidenceRecord.create({
       data: {
         userId,
@@ -131,13 +134,13 @@ export class EvidenceService {
 
     return {
       ...record,
-      jobId: job.id,
+      jobId: job.id?.toString() ?? null,
     };
   }
 
   // ─── List Evidence ────────────────────────────────────────────────────────
 
-  async listEvidenceForUser(userId: string) {
+  async listEvidenceForUser(userId: string): Promise<EvidenceRecord[]> {
     return prisma.evidenceRecord.findMany({
       where: { userId },
       orderBy: { createdAt: "desc" },
@@ -146,7 +149,7 @@ export class EvidenceService {
 
   // ─── Get Evidence Status ──────────────────────────────────────────────────
 
-  async getEvidenceStatus(id: string, userId: string) {
+  async getEvidenceStatus(id: string, userId: string): Promise<EvidenceRecord> {
     const record = await prisma.evidenceRecord.findFirst({
       where: { id, userId },
     });

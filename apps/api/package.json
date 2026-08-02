@@ -1,5 +1,5 @@
 {
-  "name": "@helix/api",
+  "name": "@higgs/api",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -11,9 +11,9 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@helix/database": "workspace:*",
-    "@helix/graph": "workspace:*",
-    "@helix/types": "workspace:*",
+    "@higgs/database": "workspace:*",
+    "@higgs/graph": "workspace:*",
+    "@higgs/types": "workspace:*",
     "@nestjs/bull": "^10.2.3",
     "@nestjs/common": "^10.4.7",
     "@nestjs/config": "^3.3.0",

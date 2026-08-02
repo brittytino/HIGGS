@@ -107,7 +107,7 @@ export function SignUpForm() {
               type="text"
               placeholder="Organization Name"
               required={mode === "COMPANY"}
-              className="helix-input pl-10"
+              className="higgs-input pl-10"
               disabled={isLoading}
             />
           </div>
@@ -122,7 +122,7 @@ export function SignUpForm() {
             type="text"
             placeholder="Full Name"
             required
-            className="helix-input pl-10"
+            className="higgs-input pl-10"
             disabled={isLoading}
           />
         </div>
@@ -136,7 +136,7 @@ export function SignUpForm() {
             type="email"
             placeholder="name@example.com"
             required
-            className="helix-input pl-10"
+            className="higgs-input pl-10"
             disabled={isLoading}
           />
         </div>
@@ -151,7 +151,7 @@ export function SignUpForm() {
             placeholder="Create password (min 8 chars)"
             required
             minLength={8}
-            className="helix-input pl-10"
+            className="higgs-input pl-10"
             disabled={isLoading}
           />
         </div>

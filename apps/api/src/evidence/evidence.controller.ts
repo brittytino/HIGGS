@@ -15,6 +15,7 @@ import { ApiTags, ApiBearerAuth, ApiOperation } from "@nestjs/swagger";
 import { JwtAuthGuard } from "../auth/guards/jwt-auth.guard";
 import { EvidenceService } from "./evidence.service";
 import { CreateEvidenceDto } from "./dto/create-evidence.dto";
+import { EvidenceRecord } from "@higgs/database";
 
 @ApiTags("Evidence")
 @Controller("evidence")
@@ -49,7 +50,7 @@ export class EvidenceController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth()
   @ApiOperation({ summary: "List all evidence records for authenticated user" })
-  async listEvidence(@Request() req: { user: { sub: string } }) {
+  async listEvidence(@Request() req: { user: { sub: string } }): Promise<EvidenceRecord[]> {
     return this.evidenceService.listEvidenceForUser(req.user.sub);
   }
 
@@ -61,7 +62,7 @@ export class EvidenceController {
   async createEvidence(
     @Request() req: { user: { sub: string } },
     @Body() dto: CreateEvidenceDto
-  ) {
+  ): Promise<EvidenceRecord & { jobId?: string | number }> {
     return this.evidenceService.createEvidenceRecord(req.user.sub, dto);
   }
 
@@ -73,7 +74,7 @@ export class EvidenceController {
   async getEvidenceStatus(
     @Param("id") id: string,
     @Request() req: { user: { sub: string } }
-  ) {
+  ): Promise<EvidenceRecord> {
     return this.evidenceService.getEvidenceStatus(id, req.user.sub);
   }
 }

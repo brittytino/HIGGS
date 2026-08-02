@@ -7,9 +7,9 @@ Phase 2: Replace each method with real models (NER, OCR, code embeddings).
 from typing import Any, Optional
 import logging
 
-logger = logging.getLogger("helix.extraction_service")
+logger = logging.getLogger("higgs.extraction_service")
 
-# Helix competency ontology skill mappings (Phase 1 stub version)
+# HIGGS competency ontology skill mappings (Phase 1 stub version)
 ONTOLOGY_MAPPINGS: dict[str, list[dict]] = {
     "CLOUDINARY_FILE": [
         {

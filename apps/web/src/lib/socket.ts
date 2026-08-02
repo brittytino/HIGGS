@@ -6,24 +6,37 @@ const WS_URL = process.env.NEXT_PUBLIC_WS_URL || "http://localhost:3001/ws";
 
 let socket: Socket | null = null;
 
-export function useHelixSocket() {
+export const socketClient = {
+  on: (event: string, callback: (...args: any[]) => void) => {
+    socket?.on(event, callback);
+  },
+  off: (event: string, callback: (...args: any[]) => void) => {
+    socket?.off(event, callback);
+  },
+  emit: (event: string, data: any) => {
+    socket?.emit(event, data);
+  },
+};
+
+export function useHiggsSocket() {
   const [isConnected, setIsConnected] = useState(false);
   const [lastEvent, setLastEvent] = useState<any>(null);
 
   useEffect(() => {
     async function initSocket() {
       const session = await getSession();
-      if (!session?.user) return;
+      const userId = (session?.user as { id?: string })?.id;
+      if (!userId) return;
 
       if (!socket) {
         socket = io(WS_URL, {
-          auth: { userId: session.user.id },
+          auth: { userId },
           withCredentials: true,
         });
 
         socket.on("connect", () => {
           setIsConnected(true);
-          socket?.emit("helix:join", { userId: session.user.id });
+          socket?.emit("higgs:join", { userId });
         });
 
         socket.on("disconnect", () => {
@@ -31,7 +44,7 @@ export function useHelixSocket() {
         });
       }
 
-      socket.on("helix:event", (data: any) => {
+      socket.on("higgs:event", (data: any) => {
         setLastEvent(data);
       });
     }
@@ -39,9 +52,7 @@ export function useHelixSocket() {
     initSocket();
 
     return () => {
-      // Don't disconnect globally as multiple hooks might use it,
-      // just remove the listener for this component
-      socket?.off("helix:event");
+      socket?.off("higgs:event");
     };
   }, []);
 

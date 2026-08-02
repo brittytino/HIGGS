@@ -7,8 +7,8 @@ import {
 import { JwtService } from "@nestjs/jwt";
 import { ConfigService } from "@nestjs/config";
 import * as bcrypt from "bcryptjs";
-import { prisma } from "@helix/database";
-import { upsertPerson } from "@helix/graph";
+import { prisma } from "@higgs/database";
+import { upsertPerson } from "@higgs/graph";
 import { RegisterDto } from "./dto/register.dto";
 import { LoginDto } from "./dto/login.dto";
 
