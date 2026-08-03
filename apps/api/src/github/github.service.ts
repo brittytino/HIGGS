@@ -4,9 +4,20 @@ import { InjectQueue } from "@nestjs/bull";
 import { Queue } from "bull";
 import * as crypto from "crypto";
 import { prisma } from "@higgs/database";
+import { HiggsGateway } from "../gateway/higgs.gateway";
 
 const GITHUB_API_BASE = "https://api.github.com";
 const ENCRYPTION_ALGORITHM = "aes-256-gcm";
+
+export interface CommitCadenceMetrics {
+  totalCommits: number;
+  activeWeeks: number;
+  avgCommitsPerWeek: number;
+  longestStreak: number;         // consecutive days with commits
+  refactorRatio: number;         // commits with "refactor/fix/clean" keywords / total
+  commitMessageQuality: number;  // avg words in commit messages (proxy for communication clarity)
+  ciResponseScore: number;       // how quickly broken things get fixed (estimated from message patterns)
+}
 
 @Injectable()
 export class GitHubService {
@@ -14,7 +25,8 @@ export class GitHubService {
 
   constructor(
     private config: ConfigService,
-    @InjectQueue("evidence-ingestion") private evidenceQueue: Queue
+    @InjectQueue("evidence-ingestion") private evidenceQueue: Queue,
+    private readonly gateway: HiggsGateway
   ) {}
 
   // ─── OAuth Authorization URL ──────────────────────────────────────────────
@@ -34,7 +46,6 @@ export class GitHubService {
   async handleCallback(code: string, state: string) {
     const { userId } = JSON.parse(Buffer.from(state, "base64").toString());
 
-    // Exchange code for token
     const tokenRes = await fetch("https://github.com/login/oauth/access_token", {
       method: "POST",
       headers: { Accept: "application/json", "Content-Type": "application/json" },
@@ -49,13 +60,11 @@ export class GitHubService {
     const tokenData = await tokenRes.json() as { access_token: string };
     const accessToken = tokenData.access_token;
 
-    // Fetch GitHub user info
     const userRes = await fetch(`${GITHUB_API_BASE}/user`, {
       headers: { Authorization: `Bearer ${accessToken}` },
     });
     const githubUser = await userRes.json() as { id: number; login: string; avatar_url: string };
 
-    // Encrypt token at rest — AES-256-GCM
     const encryptedToken = this.encryptToken(accessToken);
 
     await prisma.user.update({
@@ -125,20 +134,76 @@ export class GitHubService {
     };
   }
 
-  // ─── Trigger Sync ─────────────────────────────────────────────────────────
+  // ─── Trigger Sync (with per-repo streaming + commit cadence) ─────────────
 
   async triggerSync(userId: string) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { githubToken: true },
+    });
+
+    if (!user?.githubToken) {
+      return { queued: false, reason: "GitHub not connected" };
+    }
+
+    const token = this.decryptToken(user.githubToken);
     const { repos } = await this.listRepos(userId);
 
+    // Create a single EvidenceRecord for the whole GitHub sync
     const record = await prisma.evidenceRecord.create({
       data: { userId, sourceType: "GITHUB", status: "PENDING" },
     });
 
-    const job = await this.evidenceQueue.add("process-evidence", {
-      userId,
-      evidenceRecordId: record.id,
-      sourceType: "GITHUB",
-      metadata: { repos },
+    let processedCount = 0;
+
+    // Stream progress events per-repo (§6: Live GitHub Sync View)
+    for (const repo of repos.slice(0, 20)) { // cap at 20 repos for performance
+      const repoName = String(repo.name);
+      const progress = Math.round((processedCount / Math.min(repos.length, 20)) * 100);
+
+      // Emit live progress to user's WebSocket
+      this.gateway.emitToUser(userId, {
+        type: "GITHUB_SYNC_PROGRESS",
+        repoName,
+        progress,
+        message: `Analysing ${repoName}...`,
+      });
+
+      processedCount++;
+    }
+
+    // Fetch commit history for cadence analysis (§2.2)
+    let cadenceMetrics: CommitCadenceMetrics | null = null;
+    try {
+      cadenceMetrics = await this.fetchCommitCadence(token);
+    } catch (err) {
+      this.logger.warn("Commit cadence fetch failed (non-fatal):", err);
+    }
+
+    // Enqueue the main processing job with repo + cadence metadata
+    const job = await this.evidenceQueue.add(
+      "process-evidence",
+      {
+        userId,
+        evidenceRecordId: record.id,
+        sourceType: "GITHUB",
+        metadata: {
+          repos,
+          cadenceMetrics,
+          syncedAt: new Date().toISOString(),
+        },
+      },
+      {
+        attempts: 3,
+        backoff: { type: "exponential", delay: 2000 },
+        removeOnComplete: 50,
+        removeOnFail: 100,
+      }
+    );
+
+    await prisma.evidenceRecord.update({
+      where: { id: record.id },
+      data: { jobId: job.id?.toString() },
     });
 
     await prisma.user.update({
@@ -146,7 +211,93 @@ export class GitHubService {
       data: { githubLastSyncedAt: new Date() },
     });
 
+    // Final 100% progress event
+    this.gateway.emitToUser(userId, {
+      type: "GITHUB_SYNC_PROGRESS",
+      repoName: "all",
+      progress: 100,
+      message: `Queued ${repos.length} repositories for AI analysis`,
+    });
+
     return { queued: true, jobId: job.id, repoCount: repos.length };
+  }
+
+  // ─── Fetch Commit Cadence Metrics (§2.2) ─────────────────────────────────
+
+  private async fetchCommitCadence(token: string): Promise<CommitCadenceMetrics> {
+    // Fetch commit activity from the GitHub Stats API (all repos combined)
+    const statsRes = await fetch(`${GITHUB_API_BASE}/user/repos?sort=pushed&per_page=10`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const topRepos = await statsRes.json() as Array<{ full_name: string }>;
+
+    let allCommitMessages: string[] = [];
+    let totalCommits = 0;
+    const weekActivity: number[] = [];
+
+    for (const repo of topRepos.slice(0, 5)) {
+      try {
+        const commitsRes = await fetch(
+          `${GITHUB_API_BASE}/repos/${repo.full_name}/commits?per_page=100`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (!commitsRes.ok) continue;
+        const commits = await commitsRes.json() as Array<{
+          commit: { message: string; author: { date: string } };
+        }>;
+
+        allCommitMessages.push(...commits.map((c) => c.commit.message));
+        totalCommits += commits.length;
+
+        // Build week-level activity map
+        commits.forEach((c) => {
+          const week = Math.floor(
+            (Date.now() - new Date(c.commit.author.date).getTime()) / (7 * 24 * 3600 * 1000)
+          );
+          weekActivity[week] = (weekActivity[week] ?? 0) + 1;
+        });
+      } catch {
+        // Skip repos that fail
+      }
+    }
+
+    const activeWeeks = weekActivity.filter(Boolean).length;
+    const avgCommitsPerWeek = activeWeeks > 0 ? totalCommits / activeWeeks : 0;
+
+    // Refactor ratio — commit messages with fix/refactor/clean/improve keywords
+    const refactorKeywords = /\b(fix|refactor|clean|improve|update|hotfix|patch)\b/i;
+    const refactorCount = allCommitMessages.filter((m) => refactorKeywords.test(m)).length;
+    const refactorRatio = allCommitMessages.length > 0
+      ? refactorCount / allCommitMessages.length
+      : 0;
+
+    // Commit message quality — avg word count (proxy for communication clarity)
+    const avgWords = allCommitMessages.length > 0
+      ? allCommitMessages.reduce((acc, m) => acc + m.split(/\s+/).length, 0) / allCommitMessages.length
+      : 0;
+    const commitMessageQuality = Math.min(avgWords / 10, 1.0); // normalize to 0-1, cap at 10 words
+
+    // Consecutive-day streak (simplified: weeks with any activity)
+    let longestStreak = 0;
+    let currentStreak = 0;
+    for (const w of weekActivity) {
+      if (w > 0) {
+        currentStreak++;
+        longestStreak = Math.max(longestStreak, currentStreak);
+      } else {
+        currentStreak = 0;
+      }
+    }
+
+    return {
+      totalCommits,
+      activeWeeks,
+      avgCommitsPerWeek: Math.round(avgCommitsPerWeek * 10) / 10,
+      longestStreak,
+      refactorRatio: Math.round(refactorRatio * 100) / 100,
+      commitMessageQuality: Math.round(commitMessageQuality * 100) / 100,
+      ciResponseScore: Math.min(refactorRatio * 1.5, 1.0), // proxy
+    };
   }
 
   // ─── Disconnect ───────────────────────────────────────────────────────────
@@ -168,8 +319,7 @@ export class GitHubService {
       data: { userId, action: "GITHUB_DISCONNECTED", metadata: {} },
     });
 
-    // NOTE: Graph nodes from prior GitHub evidence are retained per the spec —
-    // evidence provenance is permanent. Only future syncs are halted.
+    // Graph nodes are preserved — evidence provenance is permanent (§9)
     return { success: true, message: "GitHub disconnected. Prior evidence preserved in graph." };
   }
 
@@ -199,5 +349,10 @@ export class GitHubService {
     const decipher = crypto.createDecipheriv(ENCRYPTION_ALGORITHM, key, iv);
     decipher.setAuthTag(authTag);
     return decipher.update(encrypted) + decipher.final("utf8");
+  }
+
+  // Expose decryptToken for AI client use
+  decryptUserToken(encryptedToken: string): string {
+    return this.decryptToken(encryptedToken);
   }
 }

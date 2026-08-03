@@ -2,7 +2,12 @@ import { Process, Processor } from "@nestjs/bull";
 import { Logger } from "@nestjs/common";
 import { Job } from "bull";
 import { prisma } from "@higgs/database";
-import { createEvidenceNode } from "@higgs/graph";
+import {
+  createEvidenceNode,
+  linkEvidenceToSkills,
+  computeCorroborations,
+  boostCorroboratedSkills,
+} from "@higgs/graph";
 import { AiClientService } from "../ai-client/ai-client.service";
 import { HiggsGateway } from "../gateway/higgs.gateway";
 
@@ -64,7 +69,18 @@ export class EvidenceProcessor {
         extractedFeatures: extractionResult.extractedFeatures,
       });
 
-      // 4. Mark as COMPLETED
+      // 4. Link EvidenceNode → SkillNodes (critical for GNN to read)
+      if (extractionResult.skills && extractionResult.skills.length > 0) {
+        await linkEvidenceToSkills({
+          evidenceNodeId: evidenceRecordId,
+          skills: extractionResult.skills,
+        });
+        this.logger.log(
+          `Linked ${extractionResult.skills.length} skills to evidence ${evidenceRecordId}`
+        );
+      }
+
+      // 5. Mark as COMPLETED
       await prisma.evidenceRecord.update({
         where: { id: evidenceRecordId },
         data: {
@@ -74,15 +90,34 @@ export class EvidenceProcessor {
         },
       });
 
-      // 5. Trigger GNN recomputation (async, non-blocking)
+      // 6. Trigger GNN recomputation (async, non-blocking)
       await this.aiClient.triggerGnnRecompute(userId);
 
-      // 6. Emit completion to user
+      // 7. Cross-Evidence Consistency Engine — compute CORROBORATES edges
+      //    and boost skill confidence for skills backed by multiple sources (§3, §10)
+      try {
+        const corroborations = await computeCorroborations(userId);
+        await boostCorroboratedSkills(userId);
+        this.logger.log(
+          `Corroboration: ${corroborations.length} evidence pairs linked for user ${userId}`
+        );
+      } catch (corrErr) {
+        // Non-fatal: corroboration failure should not fail evidence processing
+        this.logger.warn("Corroboration engine error (non-fatal):", corrErr);
+      }
+
+      // 7. Emit completion events to user
       this.gateway.emitToUser(userId, {
         type: "EVIDENCE_STATUS_UPDATE",
         evidenceRecordId,
         status: "COMPLETED",
         message: "Evidence processed and added to your capability graph!",
+      });
+
+      this.gateway.emitToUser(userId, {
+        type: "GENOME_RECOMPUTED",
+        userId,
+        version: Date.now(), // version bump — frontend uses this to re-fetch genome
       });
 
       this.logger.log(`Evidence ${evidenceRecordId} processed successfully`);

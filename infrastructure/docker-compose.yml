@@ -1,5 +1,3 @@
-version: "3.9"
-
 # ─── Project HIGGS — Local Development Infrastructure ─────────────────────────
 # Starts: PostgreSQL, Redis, Neo4j
 # Run: pnpm infra:up
