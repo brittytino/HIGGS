@@ -1,5 +1,10 @@
 import { z } from "zod";
-import { SourceTypeEnum, JobStatusEnum } from "./user";
+import { SourceTypeEnum, JobStatusEnum } from "./user.js";
+
+
+
+
+
 
 // ─── Evidence Schemas ─────────────────────────────────────────────────────────
 

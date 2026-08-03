@@ -1,10 +1,10 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
+import Image from "next/image";
 import { auth } from "@/lib/auth";
-import { Network, UploadCloud, Activity, Settings, LogOut } from "lucide-react";
-import { SignOutButton } from "@/components/auth/sign-out-button";
-import { RealtimeIndicator } from "@/components/dashboard/realtime-indicator";
 import { SocketToasts } from "@/components/dashboard/socket-toasts";
+import { SidebarNav } from "@/components/dashboard/sidebar-nav";
+import { SignOutButton } from "@/components/dashboard/sign-out-button";
 
 export default async function DashboardLayout({
   children,
@@ -15,67 +15,38 @@ export default async function DashboardLayout({
   if (!session) redirect("/sign-in");
 
   return (
-    <div className="min-h-dvh flex bg-[#030712]">
+    <div className="min-h-dvh flex bg-[#060813] text-slate-100 font-sans selection:bg-indigo-500/30 selection:text-white">
       {/* Sidebar */}
-      <aside className="w-64 border-r border-indigo-500/10 bg-[#0a0f1e]/80 backdrop-blur-xl flex flex-col h-dvh sticky top-0">
-        <div className="p-6">
-          <div className="inline-flex items-center gap-2 mb-8">
-            <div
-              className="w-8 h-8 rounded-lg flex items-center justify-center text-white font-bold text-sm"
-              style={{ background: "linear-gradient(135deg, #6366f1, #8b5cf6)" }}
-            >
-              H
-            </div>
-            <span className="text-xl font-bold text-white tracking-tight">HIGGS</span>
-          </div>
+      <aside className="w-64 border-r border-[#1b2345] bg-[#090d1f] flex flex-col h-dvh sticky top-0 flex-shrink-0 z-30 select-none overflow-y-auto custom-scrollbar">
+        <div className="p-5 space-y-6 flex-1">
+          {/* Logo Brand Header */}
+          <Link href="/dashboard" className="flex items-center px-1 py-1 group">
+            <Image
+              src="/logo.png"
+              alt="HIGGS.AI"
+              width={650}
+              height={200}
+              className="h-14 w-auto max-w-[210px] object-contain transition-transform duration-200 group-hover:scale-105"
+              priority
+            />
+          </Link>
 
-          <nav className="space-y-1.5">
-            <Link href="/genome" className="sidebar-nav-item active">
-              <Network className="h-4 w-4" />
-              Capability Genome
-            </Link>
-            <Link href="/evidence" className="sidebar-nav-item">
-              <UploadCloud className="h-4 w-4" />
-              Evidence Center
-            </Link>
-            <Link href="/benchmark" className="sidebar-nav-item">
-              <Activity className="h-4 w-4" />
-              Benchmark Compare
-            </Link>
-            <Link href="/settings" className="sidebar-nav-item">
-              <Settings className="h-4 w-4" />
-              Settings
-            </Link>
-          </nav>
+          {/* Dynamic Sidebar Navigation */}
+          <SidebarNav />
         </div>
 
-        <div className="mt-auto p-6 space-y-4">
-          <RealtimeIndicator />
-          <div className="pt-4 border-t border-indigo-500/10">
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-8 h-8 rounded-full bg-slate-800 flex items-center justify-center">
-                {(session.user?.name || "U")[0].toUpperCase()}
-              </div>
-              <div className="flex flex-col">
-                <span className="text-sm font-medium text-white truncate max-w-[120px]">
-                  {session.user?.name}
-                </span>
-                <span className="text-xs text-slate-500 capitalize">
-                  {(session as any).user?.mode?.toLowerCase() || "Student"}
-                </span>
-              </div>
-            </div>
-            <SignOutButton />
-          </div>
+        {/* Bottom Sidebar Sign Out */}
+        <div className="p-4 border-t border-[#1b2345]/60 bg-[#070a18]">
+          <SignOutButton />
         </div>
       </aside>
 
-      {/* Main Content */}
-      <main className="flex-1 p-8 overflow-y-auto">
-        <div className="max-w-6xl mx-auto">{children}</div>
+      {/* Main Content Area */}
+      <main className="flex-1 overflow-y-auto p-6 lg:p-8 min-w-0">
+        <div className="max-w-[1400px] mx-auto">{children}</div>
       </main>
 
-      {/* Global Notifications */}
+      {/* Global Realtime Toast Notifications */}
       <SocketToasts />
     </div>
   );

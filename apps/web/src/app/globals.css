@@ -296,19 +296,27 @@ body::before {
   50% { box-shadow: 0 0 28px rgba(99, 102, 241, 0.6); }
 }
 
-@keyframes rotate-gradient {
-  from { background-position: 0% 50%; }
-  to { background-position: 100% 50%; }
+@keyframes spin-slow {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
 }
 
-@keyframes shimmer {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(100%); }
+@keyframes spin-reverse-slow {
+  from { transform: rotate(360deg); }
+  to { transform: rotate(0deg); }
+}
+
+@keyframes pulse-subtle {
+  0%, 100% { opacity: 0.4; transform: scale(1); }
+  50% { opacity: 0.8; transform: scale(1.05); }
 }
 
 .animate-fade-in { animation: fadeIn 0.35s ease forwards; }
 .animate-slide-in-left { animation: slideInLeft 0.3s ease forwards; }
 .animate-pulse-glow { animation: pulse-glow 2.5s ease-in-out infinite; }
+.animate-spin-slow { animation: spin-slow 40s linear infinite; }
+.animate-spin-reverse-slow { animation: spin-reverse-slow 60s linear infinite; }
+.animate-pulse-subtle { animation: pulse-subtle 4s ease-in-out infinite; }
 
 /* ─── Skeleton Loading ────────────────────────────────────────────────────── */
 
@@ -410,4 +418,48 @@ body::before {
   background: linear-gradient(90deg, #6366f1, #8b5cf6);
   transition: width 1.2s cubic-bezier(0.25, 0.46, 0.45, 0.94);
   box-shadow: 0 0 8px rgba(99, 102, 241, 0.4);
+}
+
+/* ─── Print Styles ─────────────────────────────────────────────────────────── */
+
+@media print {
+  aside,
+  header,
+  nav,
+  .no-print,
+  .print\:hidden {
+    display: none !important;
+  }
+
+  body, html {
+    background-color: #060813 !important;
+    color: #f8fafc !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+  }
+
+  body::before {
+    display: none !important;
+  }
+
+  main {
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    overflow: visible !important;
+  }
+
+  main > div {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  .glass-card, div {
+    break-inside: avoid;
+  }
 }

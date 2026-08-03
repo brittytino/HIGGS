@@ -1,4 +1,9 @@
-import { runWriteQuery, runQuery } from "../driver";
+import { runWriteQuery, runQuery } from "../driver.js";
+
+
+
+
+
 
 // ─── Competency Node Queries ──────────────────────────────────────────────────
 
