@@ -3,6 +3,8 @@ import { ValidationPipe } from "@nestjs/common";
 import { SwaggerModule, DocumentBuilder } from "@nestjs/swagger";
 import { IoAdapter } from "@nestjs/platform-socket.io";
 import { AppModule } from "./app.module";
+import { initGraphConstraints } from "@higgs/graph";
+import { seedBenchmarks } from "./benchmark/benchmark.seed";
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
@@ -45,6 +47,12 @@ async function bootstrap() {
     SwaggerModule.setup("api/docs", app, document);
     console.log(`📚 API Docs: http://localhost:3001/api/docs`);
   }
+
+  // ─── Neo4j: Constraints & Indexes ─────────────────────────────────────────
+  await initGraphConstraints();
+
+  // ─── Seed: Industry Benchmarks (idempotent) ────────────────────────────────
+  await seedBenchmarks();
 
   // ─── Start ────────────────────────────────────────────────────────────────
   const port = process.env.PORT ?? 3001;

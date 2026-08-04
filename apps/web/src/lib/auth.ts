@@ -61,6 +61,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       if (token && session.user) {
         session.user.id = token.id as string;
         (session as any).user.mode = token.mode as string;
+        (session as any).user.accessToken = token.accessToken as string;
         (session as any).accessToken = token.accessToken as string;
       }
       return session;

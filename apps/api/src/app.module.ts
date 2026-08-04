@@ -8,6 +8,11 @@ import { GitHubModule } from "./github/github.module";
 import { QueueModule } from "./queue/queue.module";
 import { GatewayModule } from "./gateway/gateway.module";
 import { AiClientModule } from "./ai-client/ai-client.module";
+import { ExperienceModule } from "./experience/experience.module";
+import { GenomeModule } from "./genome/genome.module";
+import { BenchmarkModule } from "./benchmark/benchmark.module";
+import { OrgModule } from "./org/org.module";
+import { SimulationModule } from "./simulation/simulation.module";
 
 @Module({
   imports: [
@@ -34,6 +39,11 @@ import { AiClientModule } from "./ai-client/ai-client.module";
     QueueModule,
     GatewayModule,
     AiClientModule,
+    ExperienceModule,
+    GenomeModule,
+    BenchmarkModule,
+    OrgModule,
+    SimulationModule,
   ],
 })
 export class AppModule {}

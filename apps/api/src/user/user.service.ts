@@ -50,4 +50,29 @@ export class UserService {
     });
     return { byStatus: summary, byType };
   }
+
+  async getAuditLog(userId: string): Promise<{
+    userId: string;
+    events: Array<{
+      id: string;
+      action: string;
+      metadata: unknown;
+      createdAt: Date;
+    }>;
+    count: number;
+  }> {
+    const logs = await prisma.auditLog.findMany({
+      where: { userId },
+      orderBy: { createdAt: "desc" },
+      take: 100, // latest 100 events
+      select: {
+        id: true,
+        action: true,
+        metadata: true,
+        createdAt: true,
+      },
+    });
+
+    return { userId, events: logs, count: logs.length };
+  }
 }
