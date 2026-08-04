@@ -122,7 +122,7 @@ export default function HomePage() {
 
             {/* Headline */}
             <h1 className="text-4xl sm:text-6xl lg:text-7xl font-extrabold tracking-tight leading-[1.1] text-white">
-              From Evidence <br />
+              From Data <br />
               to <span className="gradient-text">Intelligence.</span>
             </h1>
 
