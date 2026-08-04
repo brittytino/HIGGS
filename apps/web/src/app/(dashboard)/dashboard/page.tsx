@@ -161,9 +161,8 @@ function GetStartedState({ userName }: { userName: string }) {
 // ── Main Dashboard ────────────────────────────────────────────────────────────
 export default async function DashboardPage() {
   const session = await auth();
-  if (!session?.user) redirect("/sign-in");
-
-  const token = (session as any).accessToken as string;
+  const token = (session as any)?.accessToken as string;
+  if (!session?.user || !token) redirect("/sign-in");
   const userName = session.user.name || "there";
 
   // Parallel data fetch

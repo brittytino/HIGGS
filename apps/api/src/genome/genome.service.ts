@@ -150,6 +150,58 @@ export class GenomeService {
       evidence: evidenceNodes,
     };
   }
+  // ─── Trigger GNN recompute and return updated genome (Layer 2) ────────────
+
+  async recompute(userId: string) {
+    // Fire and wait for GNN recompute — triggerGnnRecompute already handles errors gracefully
+    await this.aiClient.triggerGnnRecompute(userId);
+    // Return the freshly computed genome so the frontend can update immediately
+    return this.getGenome(userId);
+  }
+
+  // ─── Get Claude narration for a single competency node (Layer 3) ─────────
+
+  async getCompetencyNarration(userId: string, competencyName: string) {
+    const genome = await this.getGenome(userId);
+
+    // Convert URL slug (e.g. "technical-depth") → canonical name (e.g. "Technical_Depth")
+    const normalised = competencyName
+      .split("-")
+      .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+      .join("_");
+
+    // Locate the matching competency in the genome
+    const competency = genome.competencies.find(
+      (c: { competencyName: string }) =>
+        c.competencyName.toLowerCase() === normalised.toLowerCase() ||
+        c.competencyName.toLowerCase() === competencyName.toLowerCase()
+    );
+
+    if (!competency) {
+      return {
+        competencyName: normalised,
+        narration: "No data available for this competency yet.",
+        available: false,
+      };
+    }
+
+    const result = await this.aiClient.narrateCompetency({
+      competencyName: competency.competencyName,
+      gnnScore: competency.gnnScore,
+      confidenceInterval: competency.confidenceInterval ?? 0,
+      skillCount: competency.skillCount,
+      evidenceCount: competency.evidenceCount,
+    });
+
+    return {
+      competencyName: competency.competencyName,
+      gnnScore: competency.gnnScore,
+      confidenceInterval: competency.confidenceInterval,
+      narration: result.narration,
+      available: result.available,
+    };
+  }
+
   // ─── Get Narration (Layer 3 — Claude explanation of genome) ─────────────
 
   async getNarration(userId: string) {

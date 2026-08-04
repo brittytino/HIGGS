@@ -51,6 +51,7 @@ export class GenomeController {
   }
 
   // ─── Get evidence subgraph (for drill-down provenance view) ──────────────
+  // NOTE: All named routes MUST appear before @Get(':userId') to avoid wildcard capture.
   @Get("evidence")
   @ApiOperation({
     summary: "Get the evidence subgraph for provenance drill-down",
@@ -59,20 +60,6 @@ export class GenomeController {
   })
   async getEvidenceSubgraph(@Request() req: { user: { sub: string } }) {
     return this.genomeService.getEvidenceSubgraph(req.user.sub);
-  }
-
-  // ─── Admin: get genome for any user ───────────────────────────────────────
-  @Get(":userId")
-  @ApiOperation({
-    summary: "Get genome for a specific user (Company/Institution mode only)",
-    description: "Only accessible by users in COMPANY or INSTITUTION_ADMIN mode.",
-  })
-  @ApiParam({ name: "userId", description: "Target user ID" })
-  async getGenomeForUser(
-    @Param("userId") targetUserId: string,
-    @Request() req: { user: { sub: string } }
-  ) {
-    return this.genomeService.getGenomeForUser(req.user.sub, targetUserId);
   }
 
   // ─── Evidence Timeline (chronological scrubber) ───────────────────────────
@@ -124,5 +111,63 @@ export class GenomeController {
   })
   async getNarration(@Request() req: { user: { sub: string } }) {
     return this.genomeService.getNarration(req.user.sub);
+  }
+
+  // ─── Trigger GNN recompute (Layer 2) and return updated genome ────────────
+  @Get("recompute")
+  @ApiOperation({
+    summary: "Trigger a GNN recompute for the authenticated user and return the updated genome",
+    description:
+      "Fires a POST to the AI service's /api/v1/gnn/recompute endpoint, waits for completion, " +
+      "then returns the freshly fetched genome. Used by the 'Recompute Genome' button in the UI.",
+  })
+  @ApiResponse({
+    status: 200,
+    description: "Updated genome after recompute",
+  })
+  async recompute(@Request() req: { user: { sub: string } }) {
+    return this.genomeService.recompute(req.user.sub);
+  }
+
+  // ─── Get Claude narration for a single competency node (Layer 3) ─────────
+  @Get(":competencyName/narration")
+  @ApiOperation({
+    summary: "Get Claude narration for a specific competency (Layer 3)",
+    description:
+      "Returns a 2-3 sentence Claude-generated explanation for a single competency node. " +
+      "Used by the CompetencyDetail page when navigating to /genome/:competency.",
+  })
+  @ApiParam({ name: "competencyName", description: "Competency identifier, e.g. Technical_Depth" })
+  @ApiResponse({
+    status: 200,
+    schema: {
+      example: {
+        competencyName: "Technical_Depth",
+        narration: "Technical Depth is rated at 78 with a high confidence interval of 0.82...",
+        available: true,
+      },
+    },
+  })
+  async getCompetencyNarration(
+    @Param("competencyName") competencyName: string,
+    @Request() req: { user: { sub: string } }
+  ) {
+    return this.genomeService.getCompetencyNarration(req.user.sub, competencyName);
+  }
+
+  // ─── Admin: get genome for any user ───────────────────────────────────────
+  // IMPORTANT: This MUST remain last — the :userId wildcard captures any unmatched
+  // path segment and would shadow all named routes defined after it.
+  @Get(":userId")
+  @ApiOperation({
+    summary: "Get genome for a specific user (Company/Institution mode only)",
+    description: "Only accessible by users in COMPANY or INSTITUTION_ADMIN mode.",
+  })
+  @ApiParam({ name: "userId", description: "Target user ID" })
+  async getGenomeForUser(
+    @Param("userId") targetUserId: string,
+    @Request() req: { user: { sub: string } }
+  ) {
+    return this.genomeService.getGenomeForUser(req.user.sub, targetUserId);
   }
 }

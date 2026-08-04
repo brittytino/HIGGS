@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+
 /**
  * Server-side typed API client for Next.js Server Components.
  * Uses the session's accessToken to make authenticated requests to the NestJS API.
@@ -108,6 +110,14 @@ export interface BenchmarkComparison {
   narrative?: string;
 }
 
+export interface CompetencyNarration {
+  competencyName: string;
+  gnnScore: number;
+  confidenceInterval: number;
+  narration: string;
+  available: boolean;
+}
+
 // ── Core Fetcher ───────────────────────────────────────────────────────────────
 
 async function apiFetch<T>(
@@ -115,6 +125,10 @@ async function apiFetch<T>(
   token: string,
   options: RequestInit = {}
 ): Promise<T | null> {
+  if (!token) {
+    redirect("/sign-in");
+  }
+
   try {
     const res = await fetch(`${API_BASE}/api/v1${endpoint}`, {
       ...options,
@@ -128,12 +142,19 @@ async function apiFetch<T>(
     });
 
     if (!res.ok) {
+      if (res.status === 401) {
+        console.warn(`[api] ${endpoint} → 401 Unauthorized. Session token is invalid or expired. Redirecting to sign-in...`);
+        redirect("/sign-in");
+      }
       console.error(`[api] ${endpoint} → ${res.status} ${res.statusText}`);
       return null;
     }
 
     return res.json() as Promise<T>;
   } catch (err) {
+    if ((err as any)?.digest?.startsWith("NEXT_REDIRECT")) {
+      throw err;
+    }
     console.error(`[api] ${endpoint} → fetch error:`, err);
     return null;
   }
@@ -193,6 +214,16 @@ export async function compareBenchmark(
 ): Promise<BenchmarkComparison | null> {
   return apiFetch<BenchmarkComparison>(`/benchmark/compare/${roleCategory}`, token, {
     next: { revalidate: 0 }, // Always fresh for user-selected role
+  });
+}
+
+/** GET /api/v1/genome/:competencyName/narration — Claude narration for a single competency */
+export async function getCompetencyNarration(
+  token: string,
+  competencyName: string
+): Promise<CompetencyNarration | null> {
+  return apiFetch<CompetencyNarration>(`/genome/${competencyName}/narration`, token, {
+    next: { revalidate: 0 }, // Always fresh — Claude narrates the latest genome
   });
 }
 

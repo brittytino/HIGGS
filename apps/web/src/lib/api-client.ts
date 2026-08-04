@@ -9,10 +9,15 @@ export async function fetchWithAuth(
   const session = await getSession();
   const token = (session as any)?.accessToken;
 
-  const headers = new Headers(options.headers);
-  if (token) {
-    headers.set("Authorization", `Bearer ${token}`);
+  if (!token) {
+    if (typeof window !== "undefined") {
+      window.location.href = "/sign-in";
+    }
+    throw new Error("No active authentication token");
   }
+
+  const headers = new Headers(options.headers);
+  headers.set("Authorization", `Bearer ${token}`);
   if (!headers.has("Content-Type") && !(options.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
@@ -21,6 +26,13 @@ export async function fetchWithAuth(
     ...options,
     headers,
   });
+
+  if (response.status === 401) {
+    if (typeof window !== "undefined") {
+      window.location.href = "/sign-in";
+    }
+    throw new Error("Session expired. Redirecting to sign in...");
+  }
 
   if (!response.ok) {
     throw new Error(`API error: ${response.statusText}`);

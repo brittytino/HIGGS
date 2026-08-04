@@ -1,4 +1,7 @@
 import { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { auth } from "@/lib/auth";
+import { getGenome, getCompetencyNarration, type Competency } from "@/lib/api";
 import { CompetencyDetail } from "@/components/genome/competency-detail";
 
 interface Props {
@@ -7,29 +10,61 @@ interface Props {
   }>;
 }
 
+/** Convert URL slug "technical-depth" → "Technical_Depth" for genome lookup */
+function slugToKey(slug: string): string {
+  return slug
+    .split("-")
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join("_");
+}
+
+/** Convert URL slug "technical-depth" → display label "Technical Depth" */
+function slugToDisplayName(slug: string): string {
+  return slug
+    .split("-")
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
+    .join(" ");
+}
+
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const resolvedParams = await params;
-  const formattedName = resolvedParams.competency
-    .split("-")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
-
+  const formattedName = slugToDisplayName(resolvedParams.competency);
   return {
     title: `${formattedName} | Capability Genome | HIGGS.AI`,
   };
 }
 
 export default async function CompetencyDetailPage({ params }: Props) {
-  const resolvedParams = await params;
+  const session = await auth();
+  const token = (session as any)?.accessToken as string;
+  if (!session?.user || !token) redirect("/sign-in");
 
-  const formattedName = resolvedParams.competency
-    .split("-")
-    .map((word) => word.charAt(0).toUpperCase() + word.slice(1))
-    .join(" ");
+  const resolvedParams = await params;
+  const competencyKey = slugToKey(resolvedParams.competency);
+  const displayName = slugToDisplayName(resolvedParams.competency);
+
+  // Fetch genome and narration in parallel
+  const [genome, narrationResult] = await Promise.all([
+    getGenome(token),
+    getCompetencyNarration(token, resolvedParams.competency),
+  ]);
+
+  // Extract the matching competency from the genome (fall back to null if not found)
+  const competency: Competency | null =
+    genome?.competencies?.find(
+      (c: Competency) =>
+        c.competencyName === competencyKey ||
+        c.competencyName.toLowerCase() === competencyKey.toLowerCase()
+    ) ?? null;
 
   return (
     <div className="animate-fade-in">
-      <CompetencyDetail competencyName={formattedName} />
+      <CompetencyDetail
+        competencyName={displayName}
+        competency={competency}
+        narration={narrationResult?.available ? narrationResult.narration : undefined}
+      />
     </div>
   );
 }
+

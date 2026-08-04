@@ -12,7 +12,7 @@ export default async function DashboardLayout({
   children: React.ReactNode;
 }) {
   const session = await auth();
-  if (!session) redirect("/sign-in");
+  if (!session || !(session as any)?.accessToken) redirect("/sign-in");
 
   return (
     <div className="min-h-dvh flex bg-[#060813] text-slate-100 font-sans selection:bg-indigo-500/30 selection:text-white">

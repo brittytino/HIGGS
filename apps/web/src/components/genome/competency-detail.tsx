@@ -24,8 +24,21 @@ import {
   Layers,
   Settings2,
 } from "lucide-react";
+import { type Competency, confidenceLabel } from "@/lib/api";
 
-export function CompetencyDetail({ competencyName = "Problem Solving" }: { competencyName?: string }) {
+interface CompetencyDetailProps {
+  competencyName?: string;
+  /** Live competency data from the genome. Null when the genome has no data yet. */
+  competency?: Competency | null;
+  /** Claude-generated narration for this competency (Layer 3). */
+  narration?: string;
+}
+
+export function CompetencyDetail({
+  competencyName = "Problem Solving",
+  competency,
+  narration,
+}: CompetencyDetailProps) {
   const [timeRange, setTimeRange] = useState<"3M" | "6M" | "1Y" | "ALL">("3M");
 
   return (
@@ -74,12 +87,12 @@ export function CompetencyDetail({ competencyName = "Problem Solving" }: { compe
 
       {/* ── Top Row Grid (3 Cards Across) ─────────────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Card 1: PROBLEM SOLVING SCORE (4 cols) */}
+        {/* Card 1: COMPETENCY SCORE (4 cols) */}
         <div className="lg:col-span-4 p-6 rounded-2xl bg-[#0b1022] border border-[#1b2345] flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-1 text-[11px] font-bold text-slate-400 tracking-wider uppercase">
-                <span>PROBLEM SOLVING SCORE</span>
+                <span>{competencyName.toUpperCase()} SCORE</span>
                 <Info className="w-3.5 h-3.5 text-slate-500" />
               </div>
             </div>
@@ -88,13 +101,25 @@ export function CompetencyDetail({ competencyName = "Problem Solving" }: { compe
               <div>
                 <div className="flex items-baseline gap-1">
                   <span className="text-4xl lg:text-5xl font-extrabold text-indigo-400 tracking-tight">
-                    92
+                    {competency ? Math.round(competency.gnnScore) : "—"}
                   </span>
                   <span className="text-sm font-semibold text-slate-500">/100</span>
                 </div>
-                <div className="text-sm font-bold text-emerald-400 mt-1">Excellent</div>
+                <div className="text-sm font-bold text-emerald-400 mt-1">
+                  {competency
+                    ? competency.gnnScore >= 90
+                      ? "Expert"
+                      : competency.gnnScore >= 75
+                        ? "Advanced"
+                        : competency.gnnScore >= 55
+                          ? "Intermediate"
+                          : "Developing"
+                    : "No data yet"}
+                </div>
                 <div className="text-xs text-slate-400 mt-1">
-                  You are in the top 10% of talent for this competency
+                  {competency
+                    ? `Based on ${competency.evidenceCount ?? "your"} evidence source${competency.evidenceCount !== 1 ? "s" : ""}`
+                    : "Upload evidence to generate a score"}
                 </div>
               </div>
 
@@ -111,14 +136,23 @@ export function CompetencyDetail({ competencyName = "Problem Solving" }: { compe
               CONFIDENCE LEVEL
             </div>
             <div className="flex items-baseline justify-between text-xs">
-              <span className="text-2xl font-extrabold text-white">95%</span>
-              <span className="font-bold text-emerald-400">Very High</span>
+              <span className="text-2xl font-extrabold text-white">
+                {competency ? `${Math.round((competency.confidenceInterval ?? 0) * 100)}%` : "—"}
+              </span>
+              <span className="font-bold text-emerald-400">
+                {competency ? confidenceLabel(competency.confidenceInterval ?? 0) : ""}
+              </span>
             </div>
             <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
-              <div className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-400 w-[95%]" />
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-indigo-500 to-emerald-400 transition-all duration-700"
+                style={{ width: `${competency ? Math.round((competency.confidenceInterval ?? 0) * 100) : 0}%` }}
+              />
             </div>
             <div className="text-xs text-slate-400 pt-1">
-              Based on 14 high-quality evidence sources
+              {competency
+                ? `Based on ${competency.skillCount ?? 0} skill${competency.skillCount !== 1 ? "s" : ""} mapped`
+                : "Upload evidence to compute confidence"}
             </div>
           </div>
         </div>
@@ -319,7 +353,7 @@ export function CompetencyDetail({ competencyName = "Problem Solving" }: { compe
                 AI INSIGHT
               </span>
               <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-violet-600/30 text-violet-300 border border-violet-500/30 uppercase">
-                New
+                Claude
               </span>
             </div>
 
@@ -328,20 +362,15 @@ export function CompetencyDetail({ competencyName = "Problem Solving" }: { compe
                 <Brain className="w-5 h-5" />
               </div>
               <div className="space-y-3">
-                <p className="text-xs text-slate-300 leading-relaxed">
-                  You excel at breaking down complex problems and designing effective solutions. Your approach shows strong analytical thinking and algorithmic ability. Continue working on edge case handling and optimizing for time &amp; space complexity.
-                </p>
-
-                {/* Key Strength Quote Box */}
-                <div className="p-3.5 rounded-xl bg-[#0e142a] border border-emerald-500/30 space-y-1">
-                  <div className="flex items-center gap-1.5 text-xs font-bold text-emerald-400">
-                    <Star className="w-3.5 h-3.5 fill-emerald-400/30" />
-                    <span>Key Strength</span>
-                  </div>
-                  <p className="text-xs text-slate-300 leading-snug">
-                    You consistently validate solutions with test cases and iterate effectively.
+                {narration ? (
+                  <p className="text-xs text-slate-300 leading-relaxed">{narration}</p>
+                ) : (
+                  <p className="text-xs text-slate-400 leading-relaxed italic">
+                    {competency
+                      ? `AI narration for ${competencyName} is being generated. Check back shortly.`
+                      : "Upload evidence to unlock AI-powered insights for this competency."}
                   </p>
-                </div>
+                )}
               </div>
             </div>
           </div>

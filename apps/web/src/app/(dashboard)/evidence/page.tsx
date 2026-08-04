@@ -10,9 +10,8 @@ export const metadata: Metadata = {
 
 export default async function EvidencePage() {
   const session = await auth();
-  if (!session?.user) redirect("/sign-in");
-
-  const token = (session as any).accessToken as string;
+  const token = (session as any)?.accessToken as string;
+  if (!session?.user || !token) redirect("/sign-in");
 
   const [evidence, summary] = await Promise.all([
     getEvidence(token),

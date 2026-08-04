@@ -10,9 +10,8 @@ export const metadata: Metadata = {
 
 export default async function GenomePage() {
   const session = await auth();
-  if (!session?.user) redirect("/sign-in");
-
-  const token = (session as any).accessToken as string;
+  const token = (session as any)?.accessToken as string;
+  if (!session?.user || !token) redirect("/sign-in");
   const genome = await getGenome(token);
 
   // No evidence yet → redirect to Evidence Center to get started

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import Link from "next/link";
 import {
   Info,
@@ -54,11 +55,24 @@ function getScoreLabel(score: number): string {
 
 export function GenomeDashboard({ genome }: { genome: GenomeData }) {
   const [viewMode, setViewMode] = useState<"radar" | "matrix">("radar");
+  const router = useRouter();
   const [isRecomputing, setIsRecomputing] = useState(false);
+  const [recomputeError, setRecomputeError] = useState(false);
 
-  const handleRecompute = () => {
+  const handleRecompute = async () => {
     setIsRecomputing(true);
-    setTimeout(() => setIsRecomputing(false), 1500);
+    setRecomputeError(false);
+    try {
+      const { fetchWithAuth } = await import("@/lib/api-client");
+      await fetchWithAuth("/api/v1/genome/recompute");
+      // Refresh Next.js server component data so new genome scores are shown
+      router.refresh();
+    } catch (err) {
+      console.error("[genome] Recompute failed:", err);
+      setRecomputeError(true);
+    } finally {
+      setIsRecomputing(false);
+    }
   };
 
   const higgsScore = computeHiggsScore(genome.competencies);
@@ -109,7 +123,9 @@ export function GenomeDashboard({ genome }: { genome: GenomeData }) {
             className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-500 hover:to-violet-500 text-white text-xs font-semibold shadow-[0_0_15px_rgba(99,102,241,0.35)] transition-all disabled:opacity-50"
           >
             <RotateCw className={`w-3.5 h-3.5 ${isRecomputing ? "animate-spin" : ""}`} />
-            <span>{isRecomputing ? "Computing..." : "Recompute Genome"}</span>
+            <span>
+              {isRecomputing ? "Computing..." : recomputeError ? "Failed — Retry" : "Recompute Genome"}
+            </span>
           </button>
           <button className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-[#0e142a] border border-[#1e2648] hover:border-indigo-500/40 text-slate-300 hover:text-white text-xs font-semibold transition-all">
             <Download className="w-3.5 h-3.5" />
