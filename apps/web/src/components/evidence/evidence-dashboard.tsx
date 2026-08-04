@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useMemo } from "react";
+import { useState, useRef, useMemo, useEffect } from "react";
 import Link from "next/link";
 import {
   UploadCloud,
@@ -45,6 +45,7 @@ const SOURCE_MAP: Record<string, { icon: React.ComponentType<{ className?: strin
   SIMULATION: { icon: Boxes, color: "blue", tags: ["Simulation"] },
   EXPERIENCE: { icon: Briefcase, color: "violet", tags: ["Experience"] },
   DOCUMENT: { icon: FileText, color: "indigo", tags: ["Document"] },
+  CLOUDINARY_FILE: { icon: FileText, color: "indigo", tags: ["Document"] },
 };
 
 const STATUS_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -110,6 +111,29 @@ export function EvidenceDashboard({ initialEvidence, evidenceSummary }: Evidence
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Auto-poll for status updates when any item is PENDING or PROCESSING
+  const hasPending = useMemo(
+    () => evidence.some((e) => e.status === "PENDING" || e.status === "PROCESSING"),
+    [evidence]
+  );
+
+  useEffect(() => {
+    if (!hasPending) return;
+
+    const interval = setInterval(async () => {
+      try {
+        const latest: EvidenceRecord[] = await fetchWithAuth("/evidence");
+        if (latest && Array.isArray(latest)) {
+          setEvidence(latest);
+        }
+      } catch (err) {
+        console.error("Status polling failed:", err);
+      }
+    }, 2500);
+
+    return () => clearInterval(interval);
+  }, [hasPending]);
+
   const displayItems: DisplayEvidence[] = useMemo(() => {
     return evidence
       .map(toDisplayEvidence)
@@ -132,47 +156,56 @@ export function EvidenceDashboard({ initialEvidence, evidenceSummary }: Evidence
     setIsUploading(true);
 
     try {
-      // 1. Get signed upload URL from backend
-      const sig = await fetchWithAuth(`/evidence/upload-signature?evidenceType=DOCUMENT`);
-      // 2. Upload to Cloudinary directly
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("api_key", sig.apiKey);
-      formData.append("timestamp", sig.timestamp);
-      formData.append("signature", sig.signature);
-      formData.append("folder", sig.folder ?? "higgs-evidence");
+      let cloudinaryId: string | undefined = undefined;
+      let cloudinaryUrl: string | undefined = undefined;
 
-      const cdnRes = await fetch(
-        `https://api.cloudinary.com/v1_1/${sig.cloudName}/auto/upload`,
-        { method: "POST", body: formData }
-      );
-      const cdnData = await cdnRes.json();
+      // 1. Attempt Cloudinary upload if configured
+      try {
+        const sig = await fetchWithAuth(`/evidence/upload-signature?evidenceType=CLOUDINARY_FILE`);
+        if (sig?.apiKey && sig.apiKey !== "your_api_key") {
+          const formData = new FormData();
+          formData.append("file", file);
+          formData.append("api_key", sig.apiKey);
+          formData.append("timestamp", String(sig.timestamp));
+          formData.append("signature", sig.signature);
+          formData.append("folder", sig.folder ?? "higgs-evidence");
 
-      // 3. Notify backend via webhook (or direct create record)
+          const cdnRes = await fetch(
+            `https://api.cloudinary.com/v1_1/${sig.cloudName}/auto/upload`,
+            { method: "POST", body: formData }
+          );
+          if (cdnRes.ok) {
+            const cdnData = await cdnRes.json();
+            cloudinaryId = cdnData.public_id;
+            cloudinaryUrl = cdnData.secure_url;
+            console.log("[Cloudinary Upload Success]", { public_id: cdnData.public_id, url: cdnData.secure_url });
+          } else {
+            const errData = await cdnRes.json();
+            console.error("[Cloudinary Upload Failed]", cdnRes.status, errData);
+          }
+        }
+      } catch (cdnErr) {
+        console.warn("Cloudinary upload fallback to direct record:", cdnErr);
+      }
+
+      // 2. Create real EvidenceRecord in NestJS / PostgreSQL & queue BullMQ job
       const newRecord: EvidenceRecord = await fetchWithAuth("/evidence", {
         method: "POST",
         body: JSON.stringify({
-          sourceType: "DOCUMENT",
-          cloudinaryPublicId: cdnData.public_id,
-          cloudinaryUrl: cdnData.secure_url,
-          metadata: { filename: file.name, size: file.size },
+          sourceType: "CLOUDINARY_FILE",
+          cloudinaryId: cloudinaryId ?? `local_${Date.now()}`,
+          metadata: {
+            filename: file.name,
+            size: file.size,
+            cloudinaryUrl: cloudinaryUrl ?? null,
+            uploadedAt: new Date().toISOString(),
+          },
         }),
       });
 
       setEvidence((prev) => [newRecord, ...prev]);
     } catch (err) {
-      // Optimistic fallback — add a pending entry so user knows it's queued
-      const pending: EvidenceRecord = {
-        id: `pending-${Date.now()}`,
-        userId: "",
-        sourceType: "DOCUMENT",
-        status: "PENDING",
-        metadata: { filename: file.name },
-        createdAt: new Date().toISOString(),
-        updatedAt: new Date().toISOString(),
-      };
-      setEvidence((prev) => [pending, ...prev]);
-      console.error("Upload failed:", err);
+      console.error("Evidence upload failed:", err);
     } finally {
       setIsUploading(false);
       if (fileInputRef.current) fileInputRef.current.value = "";

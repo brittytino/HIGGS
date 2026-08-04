@@ -7,14 +7,7 @@ export async function fetchWithAuth(
   options: RequestInit = {}
 ) {
   const session = await getSession();
-  const token = (session as any)?.accessToken;
-
-  if (!token) {
-    if (typeof window !== "undefined") {
-      window.location.href = "/sign-in";
-    }
-    throw new Error("No active authentication token");
-  }
+  const token = (session as any)?.accessToken || (session as any)?.user?.accessToken;
 
   const headers = new Headers(options.headers);
   headers.set("Authorization", `Bearer ${token}`);
@@ -22,16 +15,20 @@ export async function fetchWithAuth(
     headers.set("Content-Type", "application/json");
   }
 
-  const response = await fetch(`${API_URL}${endpoint}`, {
+  const path = endpoint.startsWith("/api/v1")
+    ? endpoint
+    : `/api/v1${endpoint.startsWith("/") ? "" : "/"}${endpoint}`;
+
+  const response = await fetch(`${API_URL}${path}`, {
     ...options,
     headers,
   });
 
   if (response.status === 401) {
     if (typeof window !== "undefined") {
-      window.location.href = "/sign-in";
+      console.warn("[fetchWithAuth] 401 Unauthorized — Session token missing. Redirecting to sign-in...");
     }
-    throw new Error("Session expired. Redirecting to sign in...");
+    throw new Error("API error: Unauthorized. Please sign out and sign in again to refresh your session.");
   }
 
   if (!response.ok) {

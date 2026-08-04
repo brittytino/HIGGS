@@ -27,10 +27,8 @@ export class EvidenceService {
     const folder = `higgs/${userId}/${evidenceType}`;
 
     const paramsToSign = {
-      timestamp,
       folder,
-      context: `userId=${userId}|evidenceType=${evidenceType}`,
-      upload_preset: this.config.get("CLOUDINARY_UPLOAD_PRESET"),
+      timestamp,
     };
 
     const signature = cloudinary.utils.api_sign_request(
@@ -44,7 +42,6 @@ export class EvidenceService {
       folder,
       apiKey: this.config.get("CLOUDINARY_API_KEY"),
       cloudName: this.config.get("CLOUDINARY_CLOUD_NAME"),
-      uploadPreset: this.config.get("CLOUDINARY_UPLOAD_PRESET"),
     };
   }
 
