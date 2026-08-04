@@ -150,4 +150,22 @@ export class GenomeService {
       evidence: evidenceNodes,
     };
   }
+  // ─── Get Narration (Layer 3 — Claude explanation of genome) ─────────────
+
+  async getNarration(userId: string) {
+    // Fetch latest genome first so Claude narrates the most current scores
+    const genome = await this.getGenome(userId);
+
+    const result = await this.aiClient.narrateGenome(
+      userId,
+      genome as unknown as Record<string, unknown>,
+    );
+
+    return {
+      userId,
+      narration: result.narration,
+      narrationAvailable: result.available,
+      genome,
+    };
+  }
 }

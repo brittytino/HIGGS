@@ -79,6 +79,62 @@ export class AiClientService {
     }
   }
 
+  // ─── Narrate Genome (Layer 3 — Claude) ───────────────────────────────────
+
+  async narrateGenome(
+    userId: string,
+    genome?: Record<string, unknown>,
+  ): Promise<{ narration: string; available: boolean }> {
+    try {
+      const response = await fetch(
+        `${this.aiServiceUrl}/api/v1/narration/describe`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userId, genome }),
+        },
+      );
+      if (!response.ok) throw new Error(`Narration failed: ${response.statusText}`);
+      return response.json() as Promise<{ narration: string; available: boolean }>;
+    } catch (error) {
+      this.logger.warn("Genome narration unavailable:", error);
+      return {
+        narration: "Narration service temporarily unavailable.",
+        available: false,
+      };
+    }
+  }
+
+  // ─── Narrate Competency (Layer 3 — Claude) ────────────────────────────────
+
+  async narrateCompetency(competencyData: {
+    competencyName: string;
+    gnnScore: number;
+    confidenceInterval: number;
+    skillCount?: number;
+    evidenceCount?: number;
+    topSkills?: string[];
+  }): Promise<{ narration: string; available: boolean }> {
+    try {
+      const response = await fetch(
+        `${this.aiServiceUrl}/api/v1/narration/competency`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(competencyData),
+        },
+      );
+      if (!response.ok) throw new Error(`Competency narration failed: ${response.statusText}`);
+      return response.json() as Promise<{ narration: string; available: boolean }>;
+    } catch (error) {
+      this.logger.warn("Competency narration unavailable:", error);
+      return {
+        narration: "Narration service temporarily unavailable.",
+        available: false,
+      };
+    }
+  }
+
   // ─── Stub Extraction (Phase 1 Placeholder) ────────────────────────────────
 
   private stubExtraction(sourceType: string, metadata?: Record<string, unknown>): ExtractionResult {

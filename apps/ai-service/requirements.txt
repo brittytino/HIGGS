@@ -17,3 +17,8 @@ torch
 transformers
 sentence-transformers
 
+# Cloudinary (file fetch)
+cloudinary
+
+# Claude API (Layer 3 narration)
+anthropic

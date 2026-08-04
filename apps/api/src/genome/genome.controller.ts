@@ -98,4 +98,31 @@ export class GenomeController {
   ) {
     return this.genomeService.getSnapshot(req.user.sub, new Date(asOf));
   }
+
+  // ─── Get Claude narration of genome (Layer 3) ────────────────────────────
+  @Get("narration")
+  @ApiOperation({
+    summary: "Get a natural language explanation of the user's capability genome (Layer 3 — Claude)",
+    description:
+      "Returns a Claude-generated narrative grounded strictly in the GNN-computed genome JSON. " +
+      "Claude cannot generate or modify scores — it only describes pre-computed graph data. " +
+      "Requires ANTHROPIC_API_KEY to be set in the AI service .env.",
+  })
+  @ApiResponse({
+    status: 200,
+    description: "Claude narration of the capability genome",
+    schema: {
+      example: {
+        userId: "clx...",
+        narration:
+          "Based on the computed capability genome, this individual demonstrates strong Technical Depth " +
+          "(score: 78, confidence: 0.82), primarily driven by GitHub evidence...",
+        narrationAvailable: true,
+        genome: {},
+      },
+    },
+  })
+  async getNarration(@Request() req: { user: { sub: string } }) {
+    return this.genomeService.getNarration(req.user.sub);
+  }
 }

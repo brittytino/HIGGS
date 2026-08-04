@@ -14,13 +14,16 @@ class Settings(BaseSettings):
     NEO4J_PASSWORD: str = "higgs_neo4j_password"
     NEO4J_DATABASE: str = "neo4j"
 
-    # Cloudinary (for fetching uploaded files)
+    # Cloudinary (for fetching uploaded files during extraction)
     CLOUDINARY_CLOUD_NAME: str = ""
     CLOUDINARY_API_KEY: str = ""
     CLOUDINARY_API_SECRET: str = ""
 
-    # Phase 1: stub mode (no real ML models loaded)
-    STUB_ML: bool = True
+    # Anthropic — Claude API for Layer 3 narration
+    ANTHROPIC_API_KEY: str = ""
+
+    # STUB_ML flag kept for backward compat but no longer drives model loading
+    STUB_ML: bool = False
 
 
 settings = Settings()

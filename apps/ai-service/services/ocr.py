@@ -1,26 +1,183 @@
+"""
+OCR Service — Layer 1 document extraction.
+Supports both image URLs and PDFs (via pdf2image).
+Includes a CertParser that extracts structured fields from raw OCR text.
+"""
+
+import re
 import logging
+from io import BytesIO
+from typing import Optional
+
+import httpx
 import pytesseract
 from PIL import Image
-import httpx
-from io import BytesIO
 
 logger = logging.getLogger("higgs.ocr")
 
+# ─── Known issuers confidence multiplier ─────────────────────────────────────
+# Recognised certification issuers get full confidence; unknown → 0.7x
+KNOWN_ISSUERS = {
+    "amazon web services", "aws", "google", "google cloud", "microsoft",
+    "azure", "coursera", "udemy", "linkedin learning", "comptia",
+    "cisco", "oracle", "salesforce", "databricks", "mongodb", "hashicorp",
+    "pmi", "scrum alliance", "istqb", "cncf",
+}
+
+
 class OCRService:
-    async def extract_text_from_url(self, image_url: str) -> str:
+    """Extracts text from image URLs or PDF URLs using Tesseract."""
+
+    async def extract_text_from_url(self, file_url: str) -> str:
         """
-        Downloads an image from a URL and runs Tesseract OCR to extract text.
-        Returns the extracted text.
+        Download a file (image or PDF) from a URL and run OCR.
+        For PDFs, converts each page to an image and combines all text.
+        Returns the raw extracted text string.
         """
-        logger.info(f"Running OCR on image URL: {image_url}")
+        logger.info(f"Running OCR on: {file_url}")
         try:
-            async with httpx.AsyncClient() as client:
-                response = await client.get(image_url)
+            async with httpx.AsyncClient(timeout=30) as client:
+                response = await client.get(file_url)
                 response.raise_for_status()
-                
-            img = Image.open(BytesIO(response.content))
-            text = pytesseract.image_to_string(img)
-            return text.strip()
+
+            content_type = response.headers.get("content-type", "")
+            raw_bytes = response.content
+
+            if "pdf" in content_type or file_url.lower().endswith(".pdf"):
+                return self._ocr_pdf(raw_bytes)
+            else:
+                return self._ocr_image(raw_bytes)
+
         except Exception as e:
-            logger.error(f"OCR failed for {image_url}: {str(e)}")
+            logger.error(f"OCR failed for {file_url}: {e}")
             return ""
+
+    def _ocr_image(self, raw_bytes: bytes) -> str:
+        """Run Tesseract on a single image."""
+        img = Image.open(BytesIO(raw_bytes))
+        # Use PSM 6 (assume a single uniform block of text) — good for certs
+        text = pytesseract.image_to_string(img, config="--psm 6")
+        return text.strip()
+
+    def _ocr_pdf(self, raw_bytes: bytes) -> str:
+        """Convert each PDF page to an image and OCR it; combine pages."""
+        try:
+            from pdf2image import convert_from_bytes
+            images = convert_from_bytes(raw_bytes, dpi=200)
+            pages: list[str] = []
+            for img in images:
+                page_text = pytesseract.image_to_string(img, config="--psm 6")
+                pages.append(page_text.strip())
+            return "\n\n".join(pages)
+        except ImportError:
+            logger.warning("pdf2image not installed — cannot parse PDF, returning empty text")
+            return ""
+        except Exception as e:
+            logger.error(f"PDF OCR failed: {e}")
+            return ""
+
+
+# ─── Certificate Field Parser ─────────────────────────────────────────────────
+
+class CertParser:
+    """
+    Extracts structured fields from raw OCR text of a certificate.
+    Uses regex heuristics — field presence improves confidence scoring.
+    """
+
+    # Date patterns: "January 15, 2024", "2024-01-15", "01/15/2024"
+    _DATE_RE = re.compile(
+        r"\b(?:"
+        r"(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|"
+        r"Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)"
+        r"\s+\d{1,2},?\s+\d{4}"
+        r"|\d{4}-\d{2}-\d{2}"
+        r"|\d{1,2}/\d{1,2}/\d{4}"
+        r")\b",
+        re.IGNORECASE,
+    )
+
+    # Credential / verification ID: alphanumeric strings that look like IDs
+    _CRED_ID_RE = re.compile(
+        r"(?:credential\s*id|certificate\s*(?:id|number)|verification\s*(?:id|code)|id)\s*[:\-]?\s*([A-Z0-9\-]{6,})",
+        re.IGNORECASE,
+    )
+
+    def parse_fields(self, ocr_text: str) -> dict:
+        """
+        Parse raw OCR text and return a structured dict with extracted fields.
+        Returns:
+          issuer, credential_name, issue_date, expiry_date, credential_id,
+          verified_issuer (bool), confidence_multiplier (float)
+        """
+        if not ocr_text:
+            return self._empty_result()
+
+        lines = [l.strip() for l in ocr_text.splitlines() if l.strip()]
+
+        issuer = self._extract_issuer(lines, ocr_text)
+        credential_name = self._extract_credential_name(lines, ocr_text)
+        dates = self._DATE_RE.findall(ocr_text)
+        issue_date = dates[0] if dates else None
+        expiry_date = dates[1] if len(dates) > 1 else None
+        cred_id_match = self._CRED_ID_RE.search(ocr_text)
+        credential_id = cred_id_match.group(1) if cred_id_match else None
+
+        verified_issuer = issuer is not None and issuer.lower() in KNOWN_ISSUERS
+        # Confidence: full if verified issuer + has credential ID; reduced if unknown
+        confidence_multiplier = 1.0 if verified_issuer else 0.7
+        if credential_id:
+            confidence_multiplier = min(confidence_multiplier + 0.1, 1.0)
+
+        return {
+            "issuer": issuer,
+            "credential_name": credential_name,
+            "issue_date": issue_date,
+            "expiry_date": expiry_date,
+            "credential_id": credential_id,
+            "verified_issuer": verified_issuer,
+            "confidence_multiplier": round(confidence_multiplier, 2),
+        }
+
+    def _extract_issuer(self, lines: list[str], text: str) -> Optional[str]:
+        """Find the issuer by looking for known names in the text."""
+        lower_text = text.lower()
+        for issuer in sorted(KNOWN_ISSUERS, key=len, reverse=True):
+            if issuer in lower_text:
+                return issuer.title()
+        # Fallback: look for "issued by" / "awarded by" patterns
+        issued_by = re.search(r"(?:issued|awarded|certified|granted)\s+by\s+(.+)", text, re.IGNORECASE)
+        if issued_by:
+            candidate = issued_by.group(1).strip().split("\n")[0][:60]
+            return candidate
+        return None
+
+    def _extract_credential_name(self, lines: list[str], text: str) -> Optional[str]:
+        """
+        The certificate name is usually the longest capitalised line near the top,
+        or follows "certifies that" / "has successfully completed".
+        """
+        cert_pattern = re.search(
+            r"(?:certifies?\s+that|has\s+successfully\s+completed|is\s+certified\s+as)\s+(.+)",
+            text,
+            re.IGNORECASE,
+        )
+        if cert_pattern:
+            return cert_pattern.group(1).strip().split("\n")[0][:120]
+
+        # Fallback: longest ALL-CAPS or Title Case line in first 10 lines
+        for line in lines[:10]:
+            if len(line) > 15 and (line.isupper() or line.istitle()):
+                return line[:120]
+        return None
+
+    def _empty_result(self) -> dict:
+        return {
+            "issuer": None,
+            "credential_name": None,
+            "issue_date": None,
+            "expiry_date": None,
+            "credential_id": None,
+            "verified_issuer": False,
+            "confidence_multiplier": 0.7,
+        }

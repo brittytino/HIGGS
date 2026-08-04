@@ -1,7 +1,7 @@
 import logging
 try:
     from transformers import pipeline
-except ImportError:
+except Exception:
     pipeline = None
 
 logger = logging.getLogger("higgs.ner")
