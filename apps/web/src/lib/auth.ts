@@ -5,6 +5,7 @@ import CredentialsProvider from "next-auth/providers/credentials";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
+  secret: process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET || "higgs-super-secret-nextauth-key-32-chars-min",
   pages: {
     signIn: "/sign-in",
     newUser: "/sign-up",
