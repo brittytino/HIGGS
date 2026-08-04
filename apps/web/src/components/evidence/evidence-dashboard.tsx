@@ -17,15 +17,26 @@ import {
   Clock,
   AlertCircle,
   XCircle,
+  Eye,
+  EyeOff,
+  Cpu,
+  Zap,
 } from "lucide-react";
 import { EvidenceDonut } from "@/components/dashboard/evidence-donut";
 import { fetchWithAuth } from "@/lib/api-client";
 import type { EvidenceRecord, EvidenceSummary } from "@/lib/api";
 import { evidenceCategory } from "@/lib/api";
 
-// ── Helpers ─────────────────────────────────────────────────────────────────
+// ── Types ───────────────────────────────────────────────────────────────────
 
-type DisplayEvidence = {
+export interface ExtractedSkill {
+  skillName: string;
+  category: string;
+  demonstratedConfidence: number;
+  ontologyRef: string;
+}
+
+export type DisplayEvidence = {
   id: string;
   title: string;
   type: string;
@@ -35,6 +46,11 @@ type DisplayEvidence = {
   tags: string[];
   icon: React.ComponentType<{ className?: string }>;
   iconColor: string;
+  isSeeded: boolean;
+  rawRecord: EvidenceRecord;
+  extractedSkills: ExtractedSkill[];
+  extractedFeatures?: Record<string, any>;
+  baseConfidence?: number;
 };
 
 const SOURCE_MAP: Record<string, { icon: React.ComponentType<{ className?: string }>; color: string; tags: string[] }> = {
@@ -45,7 +61,7 @@ const SOURCE_MAP: Record<string, { icon: React.ComponentType<{ className?: strin
   SIMULATION: { icon: Boxes, color: "blue", tags: ["Simulation"] },
   EXPERIENCE: { icon: Briefcase, color: "violet", tags: ["Experience"] },
   DOCUMENT: { icon: FileText, color: "indigo", tags: ["Document"] },
-  CLOUDINARY_FILE: { icon: FileText, color: "indigo", tags: ["Document"] },
+  CLOUDINARY_FILE: { icon: FileText, color: "indigo", tags: ["Resume / Doc"] },
 };
 
 const STATUS_ICON: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -64,9 +80,26 @@ function STATUS_COLOR(status: string): string {
 
 function toDisplayEvidence(record: EvidenceRecord): DisplayEvidence {
   const sourceInfo = SOURCE_MAP[record.sourceType] ?? { icon: FileText, color: "slate", tags: [] };
-  const meta = record.metadata as Record<string, string> | undefined;
+  const meta = (record.metadata as Record<string, any>) || {};
   const title =
-    meta?.repoName ?? meta?.filename ?? meta?.name ?? record.sourceUrl ?? record.id;
+    meta?.filename ?? meta?.original_filename ?? meta?.repoName ?? meta?.name ?? record.sourceUrl ?? record.id;
+
+  // Determine if record is hardcoded / demo seed data
+  const isSeeded = Boolean(
+    meta?.extractedSkills ||
+    title === "Alex_Mercer_Resume.pdf" ||
+    title === "awesome-portfolio" ||
+    title === "AWS-SAA-Certificate.pdf" ||
+    title === "Ecommerce_Architecture.pdf" ||
+    title === "ml-experiments" ||
+    title === "higgs-clone-project" ||
+    title === "Google-Cloud-Certificate.pdf" ||
+    title === "System_Design_Notes.pdf"
+  );
+
+  const extractedSkills = (meta?.skills as ExtractedSkill[]) ?? [];
+  const extractedFeatures = (meta?.extractedFeatures as Record<string, any>) ?? {};
+  const baseConfidence = meta?.baseConfidence as number | undefined;
 
   return {
     id: record.id,
@@ -77,11 +110,18 @@ function toDisplayEvidence(record: EvidenceRecord): DisplayEvidence {
       month: "short",
       day: "numeric",
       year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
     }),
     status: record.status,
     tags: [...sourceInfo.tags],
     icon: sourceInfo.icon,
     iconColor: sourceInfo.color,
+    isSeeded,
+    rawRecord: record,
+    extractedSkills,
+    extractedFeatures,
+    baseConfidence,
   };
 }
 
@@ -109,6 +149,7 @@ export function EvidenceDashboard({ initialEvidence, evidenceSummary }: Evidence
   const [evidence, setEvidence] = useState<EvidenceRecord[]>(initialEvidence);
   const [searchQuery, setSearchQuery] = useState("");
   const [isUploading, setIsUploading] = useState(false);
+  const [showSeededData, setShowSeededData] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Auto-poll for status updates when any item is PENDING or PROCESSING
@@ -134,18 +175,25 @@ export function EvidenceDashboard({ initialEvidence, evidenceSummary }: Evidence
     return () => clearInterval(interval);
   }, [hasPending]);
 
+  const allDisplayItems = useMemo(() => evidence.map(toDisplayEvidence), [evidence]);
+
   const displayItems: DisplayEvidence[] = useMemo(() => {
-    return evidence
-      .map(toDisplayEvidence)
-      .filter((item) => {
-        const matchesTab = activeTab === "All Evidence" || item.category === activeTab;
-        const matchesSearch =
-          searchQuery.trim() === "" ||
-          item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-          item.type.toLowerCase().includes(searchQuery.toLowerCase());
-        return matchesTab && matchesSearch;
-      });
-  }, [evidence, activeTab, searchQuery]);
+    return allDisplayItems.filter((item) => {
+      // Hide hardcoded/seeded demo records by default
+      if (!showSeededData && item.isSeeded) {
+        return false;
+      }
+      const matchesTab = activeTab === "All Evidence" || item.category === activeTab;
+      const matchesSearch =
+        searchQuery.trim() === "" ||
+        item.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
+        item.type.toLowerCase().includes(searchQuery.toLowerCase());
+      return matchesTab && matchesSearch;
+    });
+  }, [allDisplayItems, activeTab, searchQuery, showSeededData]);
+
+  const seededCount = useMemo(() => allDisplayItems.filter((i) => i.isSeeded).length, [allDisplayItems]);
+  const userUploadedCount = useMemo(() => allDisplayItems.filter((i) => !i.isSeeded).length, [allDisplayItems]);
 
   const donutData = buildDonutData(evidenceSummary);
 
@@ -170,8 +218,11 @@ export function EvidenceDashboard({ initialEvidence, evidenceSummary }: Evidence
           formData.append("signature", sig.signature);
           formData.append("folder", sig.folder ?? "higgs-evidence");
 
+          const isPdf = file.type.includes("pdf") || file.name.toLowerCase().endsWith(".pdf");
+          const resourceType = isPdf ? "raw" : "auto";
+
           const cdnRes = await fetch(
-            `https://api.cloudinary.com/v1_1/${sig.cloudName}/auto/upload`,
+            `https://api.cloudinary.com/v1_1/${sig.cloudName}/${resourceType}/upload`,
             { method: "POST", body: formData }
           );
           if (cdnRes.ok) {
@@ -183,12 +234,13 @@ export function EvidenceDashboard({ initialEvidence, evidenceSummary }: Evidence
             const errData = await cdnRes.json();
             console.error("[Cloudinary Upload Failed]", cdnRes.status, errData);
           }
+
         }
       } catch (cdnErr) {
         console.warn("Cloudinary upload fallback to direct record:", cdnErr);
       }
 
-      // 2. Create real EvidenceRecord in NestJS / PostgreSQL & queue BullMQ job
+      // 2. Create real EvidenceRecord in NestJS / PostgreSQL & trigger AI pipeline
       const newRecord: EvidenceRecord = await fetchWithAuth("/evidence", {
         method: "POST",
         body: JSON.stringify({
@@ -197,11 +249,13 @@ export function EvidenceDashboard({ initialEvidence, evidenceSummary }: Evidence
           metadata: {
             filename: file.name,
             size: file.size,
+            mimeType: file.type,
             cloudinaryUrl: cloudinaryUrl ?? null,
             uploadedAt: new Date().toISOString(),
           },
         }),
       });
+
 
       setEvidence((prev) => [newRecord, ...prev]);
     } catch (err) {
@@ -217,11 +271,36 @@ export function EvidenceDashboard({ initialEvidence, evidenceSummary }: Evidence
       {/* ── Header ─────────────────────────────────────────────────────────── */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl lg:text-3xl font-extrabold tracking-tight text-white">Evidence Center</h1>
-          <p className="text-sm text-slate-400 mt-1">Upload and connect evidence to enrich your Capability Genome.</p>
+          <h1 className="text-2xl lg:text-3xl font-extrabold tracking-tight text-white flex items-center gap-2">
+            <span>Evidence Center</span>
+            <span className="text-xs px-2.5 py-1 rounded-full bg-violet-600/20 text-violet-400 border border-violet-500/30 font-semibold">
+              Live AI Pipeline
+            </span>
+          </h1>
+          <p className="text-sm text-slate-400 mt-1">
+            Upload PDF resumes to run OCR, NER skill classification &amp; GNN genome scoring in real time.
+          </p>
         </div>
         <div className="flex items-center gap-3 self-start lg:self-auto">
-          <Link href="/reports"
+          {/* Seed Data Toggle */}
+          <button
+            onClick={() => setShowSeededData((prev) => !prev)}
+            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition-all border ${
+              showSeededData
+                ? "bg-violet-600/20 text-violet-300 border-violet-500/40 shadow-[0_0_12px_rgba(139,92,246,0.2)]"
+                : "bg-[#0e142a] text-slate-400 border-[#1e2648] hover:text-slate-200 hover:border-slate-600"
+            }`}
+            title="Toggle between user-uploaded evidence and hardcoded demo seed data"
+          >
+            {showSeededData ? <Eye className="w-3.5 h-3.5 text-violet-400" /> : <EyeOff className="w-3.5 h-3.5 text-slate-500" />}
+            <span>{showSeededData ? "Showing Seed Data" : "Seed Data Hidden"}</span>
+            <span className="ml-1 px-1.5 py-0.5 rounded bg-[#161f3e] text-[10px] font-bold text-slate-300">
+              {showSeededData ? `${seededCount} demo` : `${userUploadedCount} uploaded`}
+            </span>
+          </button>
+
+          <Link
+            href="/reports"
             className="flex items-center gap-2 px-4 py-2 rounded-xl bg-[#0e142a] border border-[#1e2648] hover:border-indigo-500/40 text-slate-200 hover:text-white text-xs font-semibold transition-all"
           >
             <span>📋 Ingestion Summary</span>
@@ -266,18 +345,28 @@ export function EvidenceDashboard({ initialEvidence, evidenceSummary }: Evidence
             <div className="w-9 h-9 rounded-xl bg-violet-600/20 border border-violet-500/30 flex items-center justify-center text-violet-400">
               <UploadCloud className="w-4 h-4" />
             </div>
-            <h3 className="text-xs font-bold text-slate-100">Upload Evidence</h3>
+            <h3 className="text-xs font-bold text-slate-100">Upload PDF Resume</h3>
             <p className="text-[11px] text-slate-400 leading-snug">
-              Drag &amp; drop files here, or browse PDF, DOCX, ZIP files.
+              Select or drop PDF resumes to run OCR, NER skill extraction &amp; GNN scoring.
             </p>
           </div>
-          <input ref={fileInputRef} type="file" onChange={handleFileUpload} className="hidden" />
+          <input ref={fileInputRef} type="file" accept=".pdf,.doc,.docx" onChange={handleFileUpload} className="hidden" />
           <button
             onClick={() => fileInputRef.current?.click()}
             disabled={isUploading}
-            className="w-full py-2 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-xs font-semibold transition-all shadow-[0_0_12px_rgba(139,92,246,0.3)]"
+            className="w-full py-2 rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 text-white text-xs font-semibold transition-all shadow-[0_0_12px_rgba(139,92,246,0.3)] flex items-center justify-center gap-2"
           >
-            {isUploading ? "Uploading..." : "Browse Files"}
+            {isUploading ? (
+              <>
+                <Clock className="w-3.5 h-3.5 animate-spin" />
+                <span>Processing AI Pipeline...</span>
+              </>
+            ) : (
+              <>
+                <UploadCloud className="w-3.5 h-3.5" />
+                <span>Upload PDF Resume</span>
+              </>
+            )}
           </button>
         </div>
 
@@ -326,10 +415,10 @@ export function EvidenceDashboard({ initialEvidence, evidenceSummary }: Evidence
           <div className="space-y-1 text-xs flex-1 min-w-0">
             <div className="font-bold text-slate-200">Ingestion Summary</div>
             <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px] text-slate-400">
-              <span>Total: <strong className="text-slate-200">{evidenceSummary?.totalEvidence ?? evidence.length}</strong></span>
-              <span>Done: <strong className="text-emerald-400">{evidenceSummary?.completedEvidence ?? 0}</strong></span>
-              <span>Failed: <strong className="text-rose-400">{evidenceSummary?.failedEvidence ?? 0}</strong></span>
-              <span className="text-emerald-400 font-bold">• Auto ON</span>
+              <span>Total: <strong className="text-slate-200">{displayItems.length}</strong></span>
+              <span>Done: <strong className="text-emerald-400">{displayItems.filter((i) => i.status === "COMPLETED").length}</strong></span>
+              <span>Failed: <strong className="text-rose-400">{displayItems.filter((i) => i.status === "FAILED").length}</strong></span>
+              <span className="text-emerald-400 font-bold">• AI Live</span>
             </div>
           </div>
         </div>
@@ -337,48 +426,80 @@ export function EvidenceDashboard({ initialEvidence, evidenceSummary }: Evidence
 
       {/* ── Main Grid ─────────────────────────────────────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Evidence Timeline */}
+        {/* Evidence Timeline Feed */}
         <div className="lg:col-span-7 p-6 rounded-2xl bg-[#0b1022] border border-[#1b2345] space-y-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-300 uppercase tracking-wider">
-              <span>Evidence Timeline Feed</span>
-              <Info className="w-3.5 h-3.5 text-slate-500" />
+          <div className="flex items-center justify-between border-b border-[#1b2345] pb-3">
+            <div className="flex items-center gap-2">
+              <Cpu className="w-4 h-4 text-violet-400" />
+              <span className="text-xs font-extrabold text-slate-200 uppercase tracking-wider">
+                {showSeededData ? "All Evidence (Including Demo Seeds)" : "Uploaded Evidence AI Feed"}
+              </span>
             </div>
-            <span className="text-xs text-slate-400">Showing {displayItems.length} items</span>
+            <span className="text-xs text-slate-400">
+              {displayItems.length} {displayItems.length === 1 ? "item" : "items"}
+            </span>
           </div>
 
           {displayItems.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 text-center space-y-3">
+            <div className="flex flex-col items-center justify-center py-12 text-center space-y-3 border border-dashed border-[#1b2345] rounded-xl p-6">
               <div className="w-14 h-14 rounded-2xl bg-violet-600/10 border border-violet-500/20 flex items-center justify-center text-violet-400">
                 <UploadCloud className="w-7 h-7" />
               </div>
-              <p className="text-sm font-bold text-slate-200">No evidence yet</p>
-              <p className="text-xs text-slate-400">Upload your first document or connect GitHub to get started.</p>
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                className="mt-2 px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold transition-all"
-              >
-                Upload Evidence
-              </button>
+              <p className="text-sm font-bold text-slate-200">No uploaded resumes yet</p>
+              <p className="text-xs text-slate-400 max-w-sm">
+                Upload your PDF resume above to start the AI service pipeline (OCR text extraction, NER skill identification, and GNN genome score computation).
+              </p>
+              <div className="flex items-center gap-3 pt-2">
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  className="px-4 py-2 rounded-xl bg-violet-600 hover:bg-violet-500 text-white text-xs font-semibold transition-all shadow-[0_0_12px_rgba(139,92,246,0.3)]"
+                >
+                  Upload PDF Resume
+                </button>
+                <button
+                  onClick={() => setShowSeededData(true)}
+                  className="px-4 py-2 rounded-xl bg-[#0e142a] border border-[#1e2648] hover:border-slate-600 text-slate-300 text-xs font-semibold transition-all"
+                >
+                  Show Demo Data ({seededCount})
+                </button>
+              </div>
             </div>
           ) : (
-            <div className="relative pl-6 space-y-5 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-[#1b2345]">
+            <div className="relative pl-6 space-y-6 before:absolute before:left-2.5 before:top-2 before:bottom-2 before:w-0.5 before:bg-[#1b2345]">
               {displayItems.map((item) => {
                 const Icon = item.icon;
-                const StatusIcon = STATUS_ICON[item.status] ?? CheckCircle2;
                 const statusColor = STATUS_COLOR(item.status);
+                const isResume = item.rawRecord.sourceType === "CLOUDINARY_FILE" || item.rawRecord.sourceType === "RESUME";
+
                 return (
-                  <div key={item.id} className="relative space-y-1.5 text-xs">
-                    <div className="absolute -left-6 top-0.5 w-5 h-5 rounded-full bg-violet-600/20 border border-violet-500/40 text-violet-400 flex items-center justify-center">
-                      <Icon className="w-2.5 h-2.5" />
+                  <div key={item.id} className="relative space-y-2 text-xs bg-[#0e142a]/60 border border-[#1e2648] p-4 rounded-xl">
+                    <div className="absolute -left-8 top-4 w-6 h-6 rounded-full bg-violet-600/20 border border-violet-500/40 text-violet-400 flex items-center justify-center">
+                      <Icon className="w-3 h-3" />
                     </div>
-                    <div className="flex items-center justify-between">
-                      <span className="font-bold text-slate-100 truncate max-w-[200px]">{item.title}</span>
-                      <span className={`px-2 py-0.5 rounded-full bg-${statusColor}-500/15 text-${statusColor}-400 text-[9px] font-bold`}>
-                        {item.status === "COMPLETED" ? "✓" : item.status === "FAILED" ? "✗" : "⏳"} {item.status}
+
+                    {/* Card Title & Status Badge */}
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="font-bold text-slate-100 text-sm truncate">{item.title}</span>
+                        {item.isSeeded && (
+                          <span className="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 text-[9px] font-bold border border-slate-700">
+                            Demo Seed
+                          </span>
+                        )}
+                      </div>
+                      <span className={`px-2.5 py-0.5 rounded-full bg-${statusColor}-500/15 text-${statusColor}-400 text-[10px] font-bold border border-${statusColor}-500/30 flex items-center gap-1`}>
+                        {item.status === "COMPLETED" ? <CheckCircle2 className="w-3 h-3" /> : item.status === "FAILED" ? <XCircle className="w-3 h-3" /> : <Clock className="w-3 h-3 animate-spin" />}
+                        <span>{item.status}</span>
                       </span>
                     </div>
-                    <div className="text-[10px] text-slate-400">{item.type} • {item.date}</div>
+
+                    <div className="flex items-center justify-between text-[11px] text-slate-400">
+                      <span>{item.type} • {item.date}</span>
+                      <Link href="/genome/technical-depth" className="text-violet-400 hover:text-violet-300 font-semibold text-[10px]">
+                        View in Genome →
+                      </Link>
+                    </div>
+
                     <div className="flex items-center gap-1.5 pt-1">
                       {item.tags.map((tag) => (
                         <span key={tag} className="px-2 py-0.5 rounded-md bg-[#0e142a] border border-[#1e2648] text-slate-300 text-[9px] font-semibold">
@@ -386,6 +507,15 @@ export function EvidenceDashboard({ initialEvidence, evidenceSummary }: Evidence
                         </span>
                       ))}
                     </div>
+
+
+                    {/* Processing State */}
+                    {(item.status === "PROCESSING" || item.status === "PENDING") && (
+                      <div className="mt-2 p-3 bg-amber-500/10 border border-amber-500/30 rounded-lg text-amber-300 text-xs flex items-center gap-2">
+                        <Clock className="w-4 h-4 animate-spin text-amber-400" />
+                        <span>AI Service processing resume PDF (OCR, NER skill extraction &amp; GNN scoring)...</span>
+                      </div>
+                    )}
                   </div>
                 );
               })}
@@ -425,7 +555,7 @@ export function EvidenceDashboard({ initialEvidence, evidenceSummary }: Evidence
             <div className="space-y-2 text-xs text-slate-300">
               <div className="flex items-center gap-2">
                 <Check className="w-3.5 h-3.5 text-indigo-400 flex-shrink-0" />
-                <span>Add 2-3 more real-world projects</span>
+                <span>Upload updated PDF resumes with clear skill sections</span>
               </div>
               <div className="flex items-center gap-2">
                 <Check className="w-3.5 h-3.5 text-indigo-400 flex-shrink-0" />
