@@ -80,15 +80,25 @@ export class EvidenceProcessor {
         );
       }
 
-      // 5. Mark as COMPLETED
+      // 5. Mark as COMPLETED and store AI computed features & skills
       await prisma.evidenceRecord.update({
         where: { id: evidenceRecordId },
         data: {
           status: "COMPLETED",
           graphNodeId: evidenceRecordId,
           processingCompletedAt: new Date(),
+          metadata: JSON.parse(
+            JSON.stringify({
+              ...((metadata as object) || {}),
+              extractedFeatures: extractionResult.extractedFeatures,
+              skills: extractionResult.skills,
+              baseConfidence: extractionResult.baseConfidence,
+            })
+          ),
         },
       });
+
+
 
       // 6. Trigger GNN recomputation (async, non-blocking)
       await this.aiClient.triggerGnnRecompute(userId);

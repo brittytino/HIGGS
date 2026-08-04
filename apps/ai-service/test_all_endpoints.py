@@ -13,8 +13,15 @@ import os
 import json
 import asyncio
 
+if hasattr(sys.stdout, 'reconfigure'):
+    try:
+        sys.stdout.reconfigure(encoding='utf-8')
+    except Exception:
+        pass
+
 # Add current directory to path
 sys.path.insert(0, os.path.dirname(__file__))
+
 
 from main import app
 from fastapi.testclient import TestClient

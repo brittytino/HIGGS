@@ -1,7 +1,7 @@
 import { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
-import { getGenome, getCompetencyNarration, type Competency } from "@/lib/api";
+import { getGenome, getCompetencyNarration, getEvidence, type Competency } from "@/lib/api";
 import { CompetencyDetail } from "@/components/genome/competency-detail";
 
 interface Props {
@@ -43,10 +43,11 @@ export default async function CompetencyDetailPage({ params }: Props) {
   const competencyKey = slugToKey(resolvedParams.competency);
   const displayName = slugToDisplayName(resolvedParams.competency);
 
-  // Fetch genome and narration in parallel
-  const [genome, narrationResult] = await Promise.all([
+  // Fetch genome, narration, and user evidence records in parallel
+  const [genome, narrationResult, evidenceRecords] = await Promise.all([
     getGenome(token),
     getCompetencyNarration(token, resolvedParams.competency),
+    getEvidence(token),
   ]);
 
   // Extract the matching competency from the genome (fall back to null if not found)
@@ -61,10 +62,14 @@ export default async function CompetencyDetailPage({ params }: Props) {
     <div className="animate-fade-in">
       <CompetencyDetail
         competencyName={displayName}
+        competencyKey={competencyKey}
         competency={competency}
-        narration={narrationResult?.available ? narrationResult.narration : undefined}
+        narration={narrationResult?.narration}
+        evidenceList={evidenceRecords}
       />
+
     </div>
   );
 }
+
 

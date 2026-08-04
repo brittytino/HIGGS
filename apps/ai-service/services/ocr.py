@@ -43,7 +43,7 @@ class OCRService:
             content_type = response.headers.get("content-type", "")
             raw_bytes = response.content
 
-            if "pdf" in content_type or file_url.lower().endswith(".pdf"):
+            if "pdf" in content_type or file_url.lower().endswith(".pdf") or raw_bytes.startswith(b"%PDF"):
                 return self._ocr_pdf(raw_bytes)
             else:
                 return self._ocr_image(raw_bytes)
@@ -52,29 +52,90 @@ class OCRService:
             logger.error(f"OCR failed for {file_url}: {e}")
             return ""
 
+    def extract_text_from_base64(self, b64_str: str) -> str:
+        """Decode base64 string and extract text from image or PDF bytes."""
+        try:
+            import base64
+            if "," in b64_str:
+                b64_str = b64_str.split(",", 1)[1]
+            raw_bytes = base64.b64decode(b64_str)
+            if raw_bytes.startswith(b"%PDF"):
+                return self._ocr_pdf(raw_bytes)
+            else:
+                return self._ocr_image(raw_bytes)
+        except Exception as e:
+            logger.error(f"Base64 OCR extraction failed: {e}")
+            return ""
+
     def _ocr_image(self, raw_bytes: bytes) -> str:
         """Run Tesseract on a single image."""
-        img = Image.open(BytesIO(raw_bytes))
-        # Use PSM 6 (assume a single uniform block of text) — good for certs
-        text = pytesseract.image_to_string(img, config="--psm 6")
-        return text.strip()
+        try:
+            img = Image.open(BytesIO(raw_bytes))
+            text = pytesseract.image_to_string(img, config="--psm 6")
+            return text.strip()
+        except Exception as e:
+            logger.warning(f"Image OCR failed: {e}")
+            return ""
 
     def _ocr_pdf(self, raw_bytes: bytes) -> str:
-        """Convert each PDF page to an image and OCR it; combine pages."""
+        """Extract text from PDF using pypdf / pdfplumber with fallback to regex and pytesseract."""
+        text_pages: list[str] = []
+
+        # 1. Try pypdf (fast, standard PDF text extractor)
         try:
-            from pdf2image import convert_from_bytes
-            images = convert_from_bytes(raw_bytes, dpi=200)
-            pages: list[str] = []
-            for img in images:
-                page_text = pytesseract.image_to_string(img, config="--psm 6")
-                pages.append(page_text.strip())
-            return "\n\n".join(pages)
-        except ImportError:
-            logger.warning("pdf2image not installed — cannot parse PDF, returning empty text")
-            return ""
+            import pypdf
+            reader = pypdf.PdfReader(BytesIO(raw_bytes))
+            for page in reader.pages:
+                t = page.extract_text()
+                if t and t.strip():
+                    text_pages.append(t.strip())
         except Exception as e:
-            logger.error(f"PDF OCR failed: {e}")
-            return ""
+            logger.debug(f"pypdf extraction notice: {e}")
+
+        # 2. Try pdfplumber if pypdf got nothing
+        if not text_pages:
+            try:
+                import pdfplumber
+                with pdfplumber.open(BytesIO(raw_bytes)) as pdf:
+                    for page in pdf.pages:
+                        t = page.extract_text()
+                        if t and t.strip():
+                            text_pages.append(t.strip())
+            except Exception as e:
+                logger.debug(f"pdfplumber extraction notice: {e}")
+
+        # 3. Try extracting text streams directly from PDF bytes
+        if not text_pages:
+            try:
+                raw_str = raw_bytes.decode('latin-1', errors='ignore')
+                bt_et_blocks = re.findall(r'BT\s*(.*?)\s*ET', raw_str, re.DOTALL)
+                extracted_words = []
+                for block in bt_et_blocks:
+                    strings = re.findall(r'\((.*?)\)', block)
+                    if strings:
+                        extracted_words.extend([s.strip() for s in strings if len(s.strip()) > 1])
+                if extracted_words:
+                    text_pages.append(" ".join(extracted_words))
+            except Exception as e:
+                logger.debug(f"Direct PDF text stream parsing notice: {e}")
+
+        # 4. Fallback to pdf2image + pytesseract OCR
+        if not text_pages or len("\n".join(text_pages)) < 30:
+            try:
+                from pdf2image import convert_from_bytes
+                images = convert_from_bytes(raw_bytes, dpi=200)
+                for img in images:
+                    page_text = pytesseract.image_to_string(img, config="--psm 6")
+                    if page_text.strip():
+                        text_pages.append(page_text.strip())
+            except Exception as e:
+                logger.warning(f"pdf2image/pytesseract OCR fallback warning: {e}")
+
+        return "\n".join(text_pages).strip()
+
+
+        return "\n\n".join(text_pages).strip()
+
 
 
 # ─── Certificate Field Parser ─────────────────────────────────────────────────

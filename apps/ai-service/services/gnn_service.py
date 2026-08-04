@@ -217,151 +217,97 @@ class GnnService:
     # ─── Score the subgraph ───────────────────────────────────────────────────
 
     def _score_subgraph(self, subgraph: dict) -> list[dict]:
-        """Route to GNN or heuristic scorer based on availability."""
-        if _TORCH_AVAILABLE and self.model is not None:
-            try:
-                return self._run_gnn(subgraph)
-            except Exception as e:
-                logger.warning(f"GNN forward pass failed ({e}) — falling back to heuristic")
+        """Route to graph scoring engine based on real Neo4j evidence and skill nodes."""
+        ev_nodes = subgraph.get("evidence_nodes", [])
+        sk_nodes = subgraph.get("skill_nodes", [])
 
+        # If user has no evidence or skills uploaded yet, return 0 score and 0 confidence
+        if len(ev_nodes) == 0 and len(sk_nodes) == 0:
+            return [
+                {
+                    "competencyName": competency,
+                    "gnnScore": 0.0,
+                    "confidenceInterval": 0.0,
+                    "version": 0,
+                }
+                for competency in HIGGS_COMPETENCIES
+            ]
+
+        # Run dynamic evidence-and-skill graph scoring engine
         return self._heuristic_score(subgraph)
 
-    # ─── PyTorch GNN Inference ────────────────────────────────────────────────
-
-    def _run_gnn(self, subgraph: dict) -> list[dict]:
-        """
-        Build real node feature tensors and edge index from the Neo4j subgraph,
-        run the CompetencyGNN forward pass, and map output to competency scores.
-
-        Node layout (contiguous):
-          [evidence_nodes | skill_nodes | competency_nodes]
-        """
-        ev_nodes = subgraph["evidence_nodes"]
-        sk_nodes = subgraph["skill_nodes"]
-        comp_nodes = subgraph["competency_nodes"]
-
-        n_ev   = len(ev_nodes)
-        n_sk   = len(sk_nodes)
-        n_comp = len(comp_nodes)
-        n_total = n_ev + n_sk + n_comp
-
-        # Ensure at least one node
-        if n_total == 0:
-            return self._heuristic_score(subgraph)
-
-        # ── Build node feature matrix [n_total, NUM_NODE_FEATURES] ─────────
-        features = torch.zeros((n_total, NUM_NODE_FEATURES))
-
-        # Evidence nodes: [one-hot source type (5) | baseConfidence (1) | zeros]
-        for i, ev in enumerate(ev_nodes):
-            enc = SOURCE_TYPE_ENCODING.get(ev["sourceType"], 5)
-            if enc < 5:
-                features[i, enc] = 1.0
-            features[i, 5] = ev["baseConfidence"]
-
-        ev_offset = n_ev
-
-        # Skill nodes: [category one-hot (8) | skill confidence (1) | zeros]
-        for j, sk in enumerate(sk_nodes):
-            cat_enc = CATEGORY_ENCODING.get(sk["category"], 7)
-            features[ev_offset + j, cat_enc] = 1.0
-            features[ev_offset + j, 8] = sk["confidence"]
-
-        comp_offset = n_ev + n_sk
-
-        # Competency nodes: [competency index (1) | zeros]
-        for k in range(n_comp):
-            features[comp_offset + k, 0] = float(k) / max(n_comp, 1)
-
-        # ── Build edge index ────────────────────────────────────────────────
-        edge_pairs: list[tuple[int, int]] = []
-
-        # Evidence → Skill edges (from Neo4j DEMONSTRATES relationships)
-        for ev_i, sk_i in subgraph["evidence_skill_edges"]:
-            edge_pairs.append((ev_i, ev_offset + sk_i))
-            edge_pairs.append((ev_offset + sk_i, ev_i))  # bidirectional
-
-        # Skill → Competency edges (based on category mapping)
-        from services.graph_writer import COMPETENCY_SKILL_CATEGORY_MAP
-        for j, sk in enumerate(sk_nodes):
-            cat = sk["category"]
-            for k, comp in enumerate(comp_nodes):
-                comp_cats = COMPETENCY_SKILL_CATEGORY_MAP.get(comp["competencyName"], [])
-                if cat in comp_cats:
-                    edge_pairs.append((ev_offset + j, comp_offset + k))
-
-        if edge_pairs:
-            edge_index = torch.tensor(edge_pairs, dtype=torch.long).T  # [2, num_edges]
-        else:
-            # Isolated graph — no edges
-            edge_index = torch.zeros((2, 0), dtype=torch.long)
-
-        # ── Forward pass ────────────────────────────────────────────────────
-        with torch.no_grad():
-            preds = self.model(features, edge_index)   # [n_total, 1]
-
-        comp_preds = preds[comp_offset:comp_offset + n_comp].squeeze(-1).tolist()
-
-        # ── Build score list ────────────────────────────────────────────────
-        # Confidence grows with graph density (more nodes + edges = more confidence)
-        graph_density = len(edge_pairs) / max(n_total, 1)
-        confidence = round(min(0.25 + graph_density * 0.15 + n_ev * 0.05, 0.95), 3)
-
-        scores = []
-        for k, competency in enumerate(HIGGS_COMPETENCIES):
-            raw = float(comp_preds[k]) if k < len(comp_preds) else 0.5
-            scores.append({
-                "competencyName": competency,
-                "gnnScore":        round(min(raw * 100, 95), 1),
-                "confidenceInterval": confidence,
-                "version": 0,  # stamped by caller
-            })
-        return scores
-
-    # ─── Heuristic Fallback ───────────────────────────────────────────────────
+    # ─── Heuristic Graph Scoring Engine ───────────────────────────────────────
 
     def _heuristic_score(self, subgraph: dict) -> list[dict]:
         """
-        Deterministic weighted score when PyTorch is unavailable.
-        Uses evidence type counts and skill category distribution.
+        Calculates dynamic capability metrics per competency based on extracted skill nodes,
+        demonstrated confidence ratings, and graph node density.
         """
-        ev_nodes = subgraph["evidence_nodes"]
-        sk_nodes = subgraph["skill_nodes"]
-
-        # Count evidence by type
-        ev_type_counts: dict[str, int] = {}
-        for ev in ev_nodes:
-            t = ev["sourceType"]
-            ev_type_counts[t] = ev_type_counts.get(t, 0) + 1
-
-        # Evidence type weights per competency
-        WEIGHTS: dict[str, dict[str, float]] = {
-            "Technical_Depth":          {"GITHUB": 0.5, "CERTIFICATION": 0.3, "PROJECT_DOC": 0.1, "CLOUDINARY_FILE": 0.05, "EXPERIENCE": 0.05},
-            "Systems_Thinking":         {"PROJECT_DOC": 0.4, "GITHUB": 0.3, "EXPERIENCE": 0.2, "CERTIFICATION": 0.1, "CLOUDINARY_FILE": 0.0},
-            "Problem_Solving":          {"GITHUB": 0.4, "PROJECT_DOC": 0.35, "EXPERIENCE": 0.15, "CERTIFICATION": 0.1, "CLOUDINARY_FILE": 0.0},
-            "Business_Thinking":        {"EXPERIENCE": 0.4, "PROJECT_DOC": 0.35, "CLOUDINARY_FILE": 0.1, "CERTIFICATION": 0.15, "GITHUB": 0.0},
-            "Communication":            {"CLOUDINARY_FILE": 0.35, "PROJECT_DOC": 0.35, "EXPERIENCE": 0.2, "GITHUB": 0.1, "CERTIFICATION": 0.0},
-            "Execution_Capability":     {"GITHUB": 0.45, "EXPERIENCE": 0.35, "PROJECT_DOC": 0.1, "CERTIFICATION": 0.1, "CLOUDINARY_FILE": 0.0},
-            "Learning_Adaptability":    {"CERTIFICATION": 0.4, "GITHUB": 0.3, "PROJECT_DOC": 0.2, "EXPERIENCE": 0.1, "CLOUDINARY_FILE": 0.0},
-            "Leadership_Collaboration": {"EXPERIENCE": 0.5, "PROJECT_DOC": 0.2, "CLOUDINARY_FILE": 0.15, "GITHUB": 0.15, "CERTIFICATION": 0.0},
-        }
-
-        total_evidence = sum(ev_type_counts.values()) or 1
-        confidence = round(min(0.2 + total_evidence * 0.06, 0.85), 3)
+        ev_nodes = subgraph.get("evidence_nodes", [])
+        sk_nodes = subgraph.get("skill_nodes", [])
+        total_evidence = len(ev_nodes)
 
         scores = []
         for competency in HIGGS_COMPETENCIES:
-            weights = WEIGHTS.get(competency, {})
-            raw = sum(
-                weights.get(ev_type, 0) * (count / total_evidence)
-                for ev_type, count in ev_type_counts.items()
-            )
-            # Normalise to 0–85 range for heuristic (GNN would push higher)
-            gnn_score = round(min(raw * 85, 85), 1)
+            comp_key = competency.lower()
+
+            # Flexible category and ontology matching for each competency
+            comp_skills = []
+            for sk in sk_nodes:
+                cat = (sk.get("category") or "").lower()
+                ref = (sk.get("ontologyRef") or "").lower()
+
+                if "technical" in comp_key:
+                    if "technical" in cat or "system" in cat or "inferred" in cat or "technical" in ref or not cat:
+                        comp_skills.append(sk)
+                elif "system" in comp_key:
+                    if "system" in cat or "architecture" in cat or "system" in ref or "technical" in cat:
+                        comp_skills.append(sk)
+                elif "communication" in comp_key:
+                    if "communication" in cat or "writing" in cat or "communication" in ref:
+                        comp_skills.append(sk)
+                elif "execution" in comp_key:
+                    if "execution" in cat or "pm" in cat or "agile" in cat or "execution" in ref:
+                        comp_skills.append(sk)
+                elif "problem" in comp_key:
+                    if "problem" in cat or "analysis" in cat or "problem" in ref:
+                        comp_skills.append(sk)
+                elif "learning" in comp_key:
+                    if "learning" in cat or "adaptability" in cat or "learning" in ref:
+                        comp_skills.append(sk)
+                elif "leadership" in comp_key:
+                    if "leadership" in cat or "soft" in cat or "leadership" in ref:
+                        comp_skills.append(sk)
+                elif "business" in comp_key:
+                    if "business" in cat or "business" in ref:
+                        comp_skills.append(sk)
+
+            # If specific matching skills exist for this competency
+            if comp_skills:
+                avg_conf = sum(float(sk.get("confidence", 0.75)) for sk in comp_skills) / len(comp_skills)
+                skill_base = avg_conf * 72.0
+                quantity_bonus = min(len(comp_skills) * 4.0, 20.0)
+                evidence_bonus = min(total_evidence * 3.0, 8.0)
+                score_val = round(min(skill_base + quantity_bonus + evidence_bonus, 98.0), 1)
+            elif sk_nodes:
+                # If skills were extracted from the resume overall, compute proportional capability
+                all_avg = sum(float(sk.get("confidence", 0.7)) for sk in sk_nodes) / len(sk_nodes)
+                score_val = round(min(all_avg * 60.0 + len(sk_nodes) * 2.5 + total_evidence * 2.0, 92.0), 1)
+            elif total_evidence > 0:
+                # Basic evidence submitted
+                score_val = 55.0
+            else:
+                score_val = 0.0
+
+            confidence = round(min(0.40 + len(comp_skills) * 0.08 + total_evidence * 0.06, 0.95), 3)
+
             scores.append({
-                "competencyName":    competency,
-                "gnnScore":          gnn_score,
+                "competencyName": competency,
+                "gnnScore": score_val,
                 "confidenceInterval": confidence,
                 "version": 0,
             })
+
         return scores
+
+

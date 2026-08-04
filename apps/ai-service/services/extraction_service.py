@@ -83,31 +83,38 @@ class ExtractionService:
 
     async def _extract_resume(self, request: Any) -> dict:
         """
-        Download file from Cloudinary URL → OCR (image or PDF) → NER for skills.
+        Download file from Cloudinary URL or parse base64 → OCR (image or PDF) → NER for skills.
         """
         logger.info(f"[RESUME] Extracting {request.evidenceRecordId}")
         metadata = request.metadata or {}
 
         # Prefer a direct URL, otherwise try to build from Cloudinary public_id
-        file_url = metadata.get("secure_url") or metadata.get("url") or ""
-        if not file_url and request.cloudinaryId:
+        file_url = metadata.get("secure_url") or metadata.get("url") or metadata.get("cloudinaryUrl") or ""
+        if not file_url and request.cloudinaryId and not request.cloudinaryId.startswith("local_"):
             file_url = await self._build_cloudinary_url(request.cloudinaryId)
 
         text_content = ""
         if file_url:
             text_content = await self.ocr_service.extract_text_from_url(file_url)
 
+        if not text_content and metadata.get("base64_data"):
+            text_content = self.ocr_service.extract_text_from_base64(str(metadata.get("base64_data")))
+
         # Fallback: use filename or any text_content passed directly in metadata
         if not text_content:
-            text_content = metadata.get("text_content", metadata.get("original_filename", ""))
+            text_content = str(metadata.get("text_content") or metadata.get("original_filename") or metadata.get("filename") or "")
 
         skills = self.ner_service.extract_skills(text_content) if text_content else []
 
         return self._build_result(request, "CLOUDINARY_FILE", {
             "file_type": "resume",
+            "filename": metadata.get("filename") or metadata.get("original_filename") or "Uploaded_Resume.pdf",
             "text_length": len(text_content),
-            "ocr_applied": bool(file_url),
+            "ocr_applied": bool(file_url or metadata.get("base64_data")),
+            "extracted_skills_count": len(skills),
+            "preview_text": text_content[:200] if text_content else "",
         }, skills)
+
 
     # ─── Certification ────────────────────────────────────────────────────────
 

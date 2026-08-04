@@ -6,10 +6,16 @@ import { AppModule } from "./app.module";
 import { initGraphConstraints } from "@higgs/graph";
 import { seedBenchmarks } from "./benchmark/benchmark.seed";
 
+import { json, urlencoded } from "express";
+
 async function bootstrap() {
   const app = await NestFactory.create(AppModule, {
     logger: ["error", "warn", "log", "debug"],
   });
+
+  // ─── Body Limits ──────────────────────────────────────────────────────────
+  app.use(json({ limit: "50mb" }));
+  app.use(urlencoded({ limit: "50mb", extended: true }));
 
   // ─── CORS ─────────────────────────────────────────────────────────────────
   app.enableCors({
@@ -17,6 +23,7 @@ async function bootstrap() {
     credentials: true,
     methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   });
+
 
   // ─── Global Prefix ────────────────────────────────────────────────────────
   app.setGlobalPrefix("api/v1");
