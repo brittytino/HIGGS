@@ -28,7 +28,7 @@ import {
   Cpu,
   Zap,
 } from "lucide-react";
-import { type Competency, confidenceLabel, evidenceCategory } from "@/lib/api";
+import { type Competency, type BenchmarkGap, confidenceLabel, evidenceCategory } from "@/lib/api";
 
 export interface ExtractedSkill {
   skillName: string;
@@ -59,6 +59,8 @@ interface CompetencyDetailProps {
   narration?: string;
   /** User uploaded evidence records */
   evidenceList?: UserEvidenceRecord[];
+  /** Benchmark gap data for this specific competency — used for model-driven recommendation pts. */
+  gapData?: BenchmarkGap | null;
 }
 
 export function CompetencyDetail({
@@ -67,6 +69,7 @@ export function CompetencyDetail({
   competency,
   narration,
   evidenceList = [],
+  gapData,
 }: CompetencyDetailProps) {
   const [timeRange, setTimeRange] = useState<"3M" | "6M" | "1Y" | "ALL">("3M");
   const [showSampleData, setShowSampleData] = useState(false);
@@ -137,41 +140,45 @@ export function CompetencyDetail({
     return evidenceList.filter((e) => e.status === "COMPLETED" || e.status === "PROCESSING");
   }, [evidenceList]);
 
-  // Dynamically compute capability score from extracted skills if GNN score is pending
-  const calculatedSkillScore = useMemo(() => {
-    if (!matchingSkills.length) return 0;
-    const avgConf = matchingSkills.reduce((acc, s) => acc + (s.demonstratedConfidence || 0.7), 0) / matchingSkills.length;
-    const quantityBonus = Math.min(matchingSkills.length * 3.5, 18);
-    const score = Math.min(Math.round(avgConf * 75 + quantityBonus + 5), 98);
-    return score;
-  }, [matchingSkills]);
+  // ── Model-computed score and confidence (Layer 2 GNN only) ─────────────────
+  // NOTE: Range-based calculatedSkillScore removed — only real GNN model outputs are shown.
+  // When no evidence is uploaded (gnnScore === 0), displayScore is 0, never fabricated.
 
-  // Effective score & confidence
   const displayScore = competency && competency.gnnScore > 0
     ? Math.round(competency.gnnScore)
-    : (calculatedSkillScore > 0 ? calculatedSkillScore : (showSampleData ? 92 : 0));
+    : 0; // 0 = no model score yet; not approximated via range arithmetic
 
   const displayConfidence = competency && competency.confidenceInterval && competency.confidenceInterval > 0
     ? Math.round(competency.confidenceInterval * 100)
-    : (matchingSkills.length > 0 ? Math.min(50 + matchingSkills.length * 8, 95) : (showSampleData ? 94 : 0));
+    : 0; // 0 = no confidence data yet
 
   const displayLevel = displayScore >= 85 ? "Expert" : displayScore >= 70 ? "Advanced" : displayScore >= 50 ? "Intermediate" : displayScore > 0 ? "Developing" : "Unrated";
+
+  // SVG Y coordinate for current score (top=5 → score=100, bottom=105 → score=0)
+  const scoreCy = displayScore > 0 ? Math.round(105 - (displayScore / 100) * 100) : 105;
+  const scoreBadgeY = Math.max(scoreCy - 13, 2);
 
   // Fall back to allExtractedSkills if specific category matching is empty
   const displaySkills = matchingSkills.length > 0 ? matchingSkills : allExtractedSkills;
 
 
-  // Dynamic recommendations tailored to the user's evidence profile
+  // Model-informed recommendations: evidence-type gaps detected from real data
+  // Estimated pts derived from benchmark gapData when available (not hardcoded).
   const dynamicRecommendations = useMemo(() => {
     const recs = [];
     const hasGithub = evidenceList.some((e) => e.sourceType === "GITHUB");
     const hasCert = evidenceList.some((e) => e.sourceType === "CERTIFICATION");
+    // Compute pts from real gap magnitude if benchmark data is available
+    const absGap = gapData ? Math.abs(gapData.gapScore) : 0;
+    const githubPts = absGap > 0 ? `+${Math.max(1, Math.round(absGap * 0.15))} pts` : "+10 pts";
+    const certPts   = absGap > 0 ? `+${Math.max(1, Math.round(absGap * 0.18))} pts` : "+12 pts";
+    const docPts    = absGap > 0 ? `+${Math.max(1, Math.round(absGap * 0.12))} pts` : "+8 pts";
 
     if (!hasGithub) {
       recs.push({
         title: "Connect active GitHub repositories",
         subtitle: "Enable code embeddings & commit cadence analysis to boost execution score",
-        pts: "+10 pts",
+        pts: githubPts,
         href: "/evidence",
       });
     }
@@ -179,7 +186,7 @@ export function CompetencyDetail({
       recs.push({
         title: "Upload Cloud or Technical Certification",
         subtitle: "Add AWS, Azure, or GCP credentials to boost confidence multiplier",
-        pts: "+12 pts",
+        pts: certPts,
         href: "/evidence",
       });
     }
@@ -187,12 +194,12 @@ export function CompetencyDetail({
       recs.push({
         title: `Upload detailed project docs for ${competencyName}`,
         subtitle: `Increase skill node density to reach Expert rating in ${competencyName}`,
-        pts: "+8 pts",
+        pts: docPts,
         href: "/evidence",
       });
     }
     return recs.slice(0, 2);
-  }, [evidenceList, displaySkills, competencyName]);
+  }, [evidenceList, displaySkills, competencyName, gapData]);
 
   return (
     <div className="space-y-6 pb-8 animate-fade-in text-slate-100">
@@ -344,42 +351,38 @@ export function CompetencyDetail({
               </div>
             </div>
 
-            {/* Score Trend Line Graph SVG */}
+            {/* Score Snapshot SVG — shows current model score only (no fabricated historical trend) */}
             <div className="relative h-36 w-full my-2">
               <svg viewBox="0 0 280 110" className="w-full h-full overflow-visible">
+                {/* Grid lines */}
                 <line x1="0" y1="20" x2="280" y2="20" stroke="rgba(99, 102, 241, 0.1)" strokeDasharray="3,3" />
                 <line x1="0" y1="50" x2="280" y2="50" stroke="rgba(99, 102, 241, 0.1)" strokeDasharray="3,3" />
                 <line x1="0" y1="80" x2="280" y2="80" stroke="rgba(99, 102, 241, 0.1)" strokeDasharray="3,3" />
                 <line x1="0" y1="105" x2="280" y2="105" stroke="rgba(99, 102, 241, 0.1)" strokeDasharray="3,3" />
 
-                <path
-                  d={displayScore > 0 ? "M 15 85 L 55 92 L 95 78 L 135 60 L 175 60 L 215 48 L 255 25" : "M 15 105 L 255 105"}
-                  fill="none"
-                  stroke={displayScore > 0 ? "#8b5cf6" : "#475569"}
-                  strokeWidth="2.5"
-                />
-
-                {displayScore > 0 && (
+                {displayScore > 0 ? (
                   <>
-                    <circle cx="15" cy="85" r="3.5" fill="#8b5cf6" />
-                    <circle cx="55" cy="92" r="3.5" fill="#8b5cf6" />
-                    <circle cx="95" cy="78" r="3.5" fill="#8b5cf6" />
-                    <circle cx="135" cy="60" r="3.5" fill="#8b5cf6" />
-                    <circle cx="175" cy="60" r="3.5" fill="#8b5cf6" />
-                    <circle cx="215" cy="48" r="3.5" fill="#8b5cf6" />
+                    {/* Horizontal reference line at model score level */}
+                    <line x1="15" y1={scoreCy} x2="240" y2={scoreCy} stroke="rgba(139, 92, 246, 0.35)" strokeDasharray="5,3" strokeWidth="1.5" />
+                    {/* Pulsing dot at current score */}
+                    <circle cx="255" cy={scoreCy} r="6" fill="#c084fc" className="animate-pulse" />
+                    {/* Score badge */}
+                    <rect x="220" y={scoreBadgeY} width="48" height="15" rx="4" fill="#8b5cf6" />
+                    <text x="244" y={scoreBadgeY + 10} textAnchor="middle" fill="#ffffff" fontSize="9" fontWeight="bold">
+                      {displayScore}/100
+                    </text>
+                  </>
+                ) : (
+                  <>
+                    {/* No data baseline */}
+                    <line x1="15" y1="105" x2="255" y2="105" stroke="#334155" strokeWidth="1.5" />
+                    <circle cx="255" cy="105" r="4" fill="#475569" />
+                    <text x="135" y="60" textAnchor="middle" fill="#475569" fontSize="9">No model score yet</text>
+                    <text x="135" y="74" textAnchor="middle" fill="#3f4f6e" fontSize="7">Upload evidence to compute GNN score</text>
                   </>
                 )}
 
-                <circle cx="255" cy={displayScore > 0 ? "25" : "105"} r="6" fill={displayScore > 0 ? "#c084fc" : "#64748b"} className={displayScore > 0 ? "animate-pulse" : ""} />
-                <rect x="240" y={displayScore > 0 ? "3" : "83"} width="30" height="15" rx="4" fill={displayScore > 0 ? "#8b5cf6" : "#334155"} />
-                <text x="255" y={displayScore > 0 ? "14" : "94"} textAnchor="middle" fill="#ffffff" fontSize="9" fontWeight="bold">
-                  {displayScore}
-                </text>
-
-                <text x="15" y="120" fill="#64748b" fontSize="8" textAnchor="middle">Feb</text>
-                <text x="75" y="120" fill="#64748b" fontSize="8" textAnchor="middle">Mar</text>
-                <text x="135" y="120" fill="#64748b" fontSize="8" textAnchor="middle">Apr</text>
-                <text x="195" y="120" fill="#64748b" fontSize="8" textAnchor="middle">May</text>
+                {/* X-axis: Today only (no fake historical labels) */}
                 <text x="255" y="120" fill="#64748b" fontSize="8" textAnchor="middle">Today</text>
               </svg>
             </div>

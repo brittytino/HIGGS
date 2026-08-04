@@ -239,6 +239,7 @@ export function competencyDisplayName(name: string): string {
     Problem_Solving: "Problem Solving",
     Systems_Thinking: "Systems Thinking",
     Business_Thinking: "Business Thinking",
+    Leadership_Collaboration: "Leadership & Collaboration",
   };
   return MAP[name] ?? name.replace(/_/g, " ");
 }

@@ -18,6 +18,10 @@ export interface EvidenceGraphNode {
 
 /**
  * Create an EvidenceNode in the graph and link it to the Person node.
+ * Idempotent: safe to call multiple times with the same evidenceRecordId
+ * (e.g. on Bull job retries). Uses MERGE so concurrent writes are handled;
+ * if a Neo4j constraint violation still fires (rare race condition between
+ * two concurrent transactions), falls back to MATCH + SET on the existing node.
  */
 export async function createEvidenceNode(params: {
   userId: string;
@@ -45,17 +49,49 @@ export async function createEvidenceNode(params: {
     RETURN e
   `;
 
-  const results = await runWriteQuery<{ e: EvidenceGraphNode }>(cypher, {
+  const queryParams = {
     userId: params.userId,
     evidenceRecordId: params.evidenceRecordId,
     sourceType: params.sourceType,
     cloudinaryPublicId: params.cloudinaryPublicId ?? null,
     baseConfidence: params.baseConfidence,
     extractedFeatures: JSON.stringify(params.extractedFeatures ?? {}),
-  });
+  };
 
-  return results[0].e;
+  try {
+    const results = await runWriteQuery<{ e: EvidenceGraphNode }>(cypher, queryParams);
+    return results[0].e;
+  } catch (err) {
+    // Neo4j throws ConstraintValidationFailed when two concurrent transactions
+    // both try to MERGE the same unique node (e.g. Bull retrying a job while
+    // the first attempt is still in-flight). The node already exists — treat
+    // this as a no-op and return the existing node by falling back to MATCH.
+    const errMsg = err instanceof Error ? err.message : String(err);
+    const isConstraintError =
+      errMsg.includes("already exists") ||
+      errMsg.includes("ConstraintValidationFailed") ||
+      errMsg.includes("Node(");
+
+    if (isConstraintError) {
+      const fallback = `
+        MATCH (p:Person {userId: $userId})
+        MATCH (e:EvidenceNode {id: $evidenceRecordId})
+        SET
+          e.sourceType         = $sourceType,
+          e.cloudinaryPublicId = $cloudinaryPublicId,
+          e.baseConfidence     = $baseConfidence,
+          e.extractedFeatures  = $extractedFeatures
+        MERGE (p)-[:HAS_EVIDENCE]->(e)
+        RETURN e
+      `;
+      const results = await runWriteQuery<{ e: EvidenceGraphNode }>(fallback, queryParams);
+      return results[0].e;
+    }
+
+    throw err;
+  }
 }
+
 
 /**
  * Link an EvidenceNode to SkillNodes it demonstrates.

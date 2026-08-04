@@ -9,15 +9,24 @@ export async function fetchWithAuth(
   const session = await getSession();
   const token = (session as any)?.accessToken || (session as any)?.user?.accessToken;
 
+  // No token = stale/missing session → send to sign-in
+  if (!token) {
+    if (typeof window !== "undefined") {
+      window.location.href = "/sign-in";
+    }
+    throw new Error("No active authentication token. Please sign in.");
+  }
+
+  // Normalize path: avoid double /api/v1 prefix
+  const path = endpoint.startsWith("/api/v1")
+    ? endpoint
+    : `/api/v1${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
+
   const headers = new Headers(options.headers);
   headers.set("Authorization", `Bearer ${token}`);
   if (!headers.has("Content-Type") && !(options.body instanceof FormData)) {
     headers.set("Content-Type", "application/json");
   }
-
-  const path = endpoint.startsWith("/api/v1")
-    ? endpoint
-    : `/api/v1${endpoint.startsWith("/") ? "" : "/"}${endpoint}`;
 
   const response = await fetch(`${API_URL}${path}`, {
     ...options,
@@ -25,14 +34,15 @@ export async function fetchWithAuth(
   });
 
   if (response.status === 401) {
+    console.warn("[fetchWithAuth] 401 — token rejected by API. Redirecting to sign-in...");
     if (typeof window !== "undefined") {
-      console.warn("[fetchWithAuth] 401 Unauthorized — Session token missing. Redirecting to sign-in...");
+      window.location.href = "/sign-in";
     }
-    throw new Error("API error: Unauthorized. Please sign out and sign in again to refresh your session.");
+    throw new Error("Session expired. Please sign in again.");
   }
 
   if (!response.ok) {
-    throw new Error(`API error: ${response.statusText}`);
+    throw new Error(`API error ${response.status}: ${response.statusText}`);
   }
 
   return response.json();
