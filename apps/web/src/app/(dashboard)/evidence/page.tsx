@@ -1,14 +1,27 @@
 import { Metadata } from "next";
+import { redirect } from "next/navigation";
+import { auth } from "@/lib/auth";
+import { getEvidence, getEvidenceSummary } from "@/lib/api";
 import { EvidenceDashboard } from "@/components/evidence/evidence-dashboard";
 
 export const metadata: Metadata = {
   title: "Evidence Center | HIGGS.AI",
 };
 
-export default function EvidencePage() {
+export default async function EvidencePage() {
+  const session = await auth();
+  if (!session?.user) redirect("/sign-in");
+
+  const token = (session as any).accessToken as string;
+
+  const [evidence, summary] = await Promise.all([
+    getEvidence(token),
+    getEvidenceSummary(token),
+  ]);
+
   return (
     <div className="animate-fade-in">
-      <EvidenceDashboard />
+      <EvidenceDashboard initialEvidence={evidence} evidenceSummary={summary} />
     </div>
   );
 }
