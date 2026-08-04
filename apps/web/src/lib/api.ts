@@ -99,6 +99,39 @@ export interface BenchmarkGap {
   weight: number;
 }
 
+export interface GeminiRecommendationAction {
+  id: string;
+  title: string;
+  desc: string;
+  impact: "high" | "medium" | "quick";
+  impactBadge: string;
+  resources: number;
+  skills: string;
+  gain: string;
+  time: string;
+  category?: string;
+}
+
+export interface GeminiRoadmapPhase {
+  phase: number;
+  name: string;
+  time: string;
+  desc: string;
+  done: boolean;
+}
+
+export interface GeminiAiInsight {
+  summary: string;
+  topStrength?: string;
+  biggestOpportunity?: string;
+}
+
+export interface GeminiRecommendations {
+  actions: GeminiRecommendationAction[];
+  roadmap: GeminiRoadmapPhase[];
+  insight: GeminiAiInsight;
+}
+
 export interface BenchmarkComparison {
   userId: string;
   role: string;
@@ -108,7 +141,9 @@ export interface BenchmarkComparison {
   benchmarkVersion: number;
   comparedAt: string;
   narrative?: string;
+  recommendations?: GeminiRecommendations;
 }
+
 
 export interface CompetencyNarration {
   competencyName: string;

@@ -159,7 +159,7 @@ export class GenomeService {
     return this.getGenome(userId);
   }
 
-  // ─── Get Claude narration for a single competency node (Layer 3) ─────────
+  // ─── Get Gemini narration for a single competency node (Layer 3) ─────────
 
   async getCompetencyNarration(userId: string, competencyName: string) {
     const genome = await this.getGenome(userId);
@@ -173,8 +173,8 @@ export class GenomeService {
     // Locate the matching competency in the genome
     const competency = genome.competencies.find(
       (c: { competencyName: string }) =>
-        c.competencyName.toLowerCase() === normalised.toLowerCase() ||
-        c.competencyName.toLowerCase() === competencyName.toLowerCase()
+        c?.competencyName?.toLowerCase() === normalised.toLowerCase() ||
+        c?.competencyName?.toLowerCase() === competencyName.toLowerCase()
     );
 
     if (!competency) {
@@ -202,10 +202,11 @@ export class GenomeService {
     };
   }
 
-  // ─── Get Narration (Layer 3 — Claude explanation of genome) ─────────────
+  // ─── Get Narration (Layer 3 — Gemini explanation of genome) ─────────────
 
   async getNarration(userId: string) {
-    // Fetch latest genome first so Claude narrates the most current scores
+    // Fetch latest genome first so Gemini narrates the most current scores
+
     const genome = await this.getGenome(userId);
 
     const result = await this.aiClient.narrateGenome(

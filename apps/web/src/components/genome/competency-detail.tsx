@@ -61,6 +61,8 @@ interface CompetencyDetailProps {
   evidenceList?: UserEvidenceRecord[];
   /** Benchmark gap data for this specific competency — used for model-driven recommendation pts. */
   gapData?: BenchmarkGap | null;
+  /** Raw skill nodes from the Neo4j graph (via genome.graph.skills) — primary source of truth. */
+  graphSkills?: Array<Record<string, unknown>>;
 }
 
 export function CompetencyDetail({
@@ -70,6 +72,7 @@ export function CompetencyDetail({
   narration,
   evidenceList = [],
   gapData,
+  graphSkills = [],
 }: CompetencyDetailProps) {
   const [timeRange, setTimeRange] = useState<"3M" | "6M" | "1Y" | "ALL">("3M");
   const [showSampleData, setShowSampleData] = useState(false);
@@ -134,10 +137,53 @@ export function CompetencyDetail({
     });
   }, [allExtractedSkills, competencyKey, competencyName]);
 
-  // Filter completed user evidence items
+  // ── Build skills from Neo4j graph nodes (primary source) ───────────────────
+  const graphExtractedSkills = useMemo(() => {
+    if (!graphSkills || !Array.isArray(graphSkills)) return [];
+    const key = (competencyKey || competencyName).toLowerCase().replace(/\s+/g, "_");
+    return graphSkills
+      .map((node) => {
+        const props = (node as any)?.properties ?? node;
+        return {
+          skillName: (props.skillName ?? props.skill_name ?? "") as string,
+          ontologyRef: (props.ontologyRef ?? props.ontology_ref ?? "") as string,
+          category: (props.category ?? "") as string,
+          demonstratedConfidence: Number(props.demonstratedConfidence ?? props.confidence ?? 0.65),
+        } as ExtractedSkill;
+      })
+      .filter((s) => {
+        if (!s.skillName) return false;
+        const cat = s.category.toLowerCase();
+        const ref = s.ontologyRef.toLowerCase();
+        if (key.includes("technical")) {
+          return cat.includes("technical") || cat.includes("inferred") || cat.includes("system") || ref.includes("technical") || !cat;
+        }
+        if (key.includes("system")) {
+          return cat.includes("system") || cat.includes("technical") || cat.includes("architecture") || ref.includes("system");
+        }
+        if (key.includes("communication")) {
+          return cat.includes("communication") || cat.includes("writing") || ref.includes("communication");
+        }
+        if (key.includes("execution")) {
+          return cat.includes("execution") || cat.includes("agile") || cat.includes("pm") || ref.includes("execution");
+        }
+        if (key.includes("problem")) {
+          return cat.includes("problem") || cat.includes("analysis") || ref.includes("problem");
+        }
+        if (key.includes("learning")) {
+          return cat.includes("learning") || cat.includes("adaptability") || ref.includes("learning");
+        }
+        if (key.includes("leadership")) {
+          return cat.includes("leadership") || cat.includes("soft") || ref.includes("leadership");
+        }
+        return true;
+      });
+  }, [graphSkills, competencyKey, competencyName]);
+
+  // Filter user evidence items — show all records (any status) so users can see what's uploaded
   const userEvidenceItems = useMemo(() => {
     if (!evidenceList || !Array.isArray(evidenceList)) return [];
-    return evidenceList.filter((e) => e.status === "COMPLETED" || e.status === "PROCESSING");
+    return evidenceList;
   }, [evidenceList]);
 
   // ── Model-computed score and confidence (Layer 2 GNN only) ─────────────────
@@ -158,8 +204,38 @@ export function CompetencyDetail({
   const scoreCy = displayScore > 0 ? Math.round(105 - (displayScore / 100) * 100) : 105;
   const scoreBadgeY = Math.max(scoreCy - 13, 2);
 
-  // Fall back to allExtractedSkills if specific category matching is empty
-  const displaySkills = matchingSkills.length > 0 ? matchingSkills : allExtractedSkills;
+  // ── Merge sources: graph skills (primary) → metadata skills (fallback) ─────
+  // graphExtractedSkills comes from Neo4j nodes which are the canonical post-ingestion record.
+  // matchingSkills comes from metadata.skills written during evidence processing.
+  // We deduplicate by ontologyRef, preferring the graph source.
+  const displaySkills = useMemo(() => {
+    const seenRefs = new Set<string>();
+    const merged: ExtractedSkill[] = [];
+    // Primary: Neo4j graph skills (authoritative post-ingestion)
+    for (const s of graphExtractedSkills) {
+      if (s.skillName && !seenRefs.has(s.ontologyRef)) {
+        seenRefs.add(s.ontologyRef);
+        merged.push(s);
+      }
+    }
+    // Secondary: metadata-embedded skills (fallback when graph is empty)
+    for (const s of matchingSkills) {
+      if (s.skillName && !seenRefs.has(s.ontologyRef)) {
+        seenRefs.add(s.ontologyRef);
+        merged.push(s);
+      }
+    }
+    // Tertiary: all extracted skills regardless of category filter
+    if (merged.length === 0) {
+      for (const s of allExtractedSkills) {
+        if (s.skillName && !seenRefs.has(s.ontologyRef)) {
+          seenRefs.add(s.ontologyRef);
+          merged.push(s);
+        }
+      }
+    }
+    return merged;
+  }, [graphExtractedSkills, matchingSkills, allExtractedSkills]);
 
 
   // Model-informed recommendations: evidence-type gaps detected from real data
@@ -466,44 +542,9 @@ export function CompetencyDetail({
 
       {/* ── Middle Row Grid (2 Cards Across) ──────────────────────────────── */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Card 1: AI INSIGHT (Layer 3 Claude Narration) */}
-        <div className="lg:col-span-6 p-6 rounded-2xl bg-[#0b1022] border border-[#1b2345] flex flex-col justify-between">
-          <div>
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-extrabold text-slate-300 uppercase tracking-wider">
-                  LAYER 3 CLAUDE AI NARRATION
-                </span>
-                <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-violet-600/30 text-violet-300 border border-violet-500/30 uppercase">
-                  Claude API
-                </span>
-              </div>
-              <span className="text-[10px] text-emerald-400 font-semibold">Constrained Scored Narration</span>
-            </div>
 
-            <div className="flex items-start gap-4">
-              <div className="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-600/30 to-violet-600/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 flex-shrink-0">
-                <Brain className="w-5 h-5" />
-              </div>
-              <div className="space-y-3 flex-1">
-                {narration ? (
-                  <p className="text-xs text-slate-200 leading-relaxed bg-[#0e142a] p-3.5 rounded-xl border border-[#1e2648]">
-                    {narration}
-                  </p>
-                ) : (
-                  <p className="text-xs text-slate-200 leading-relaxed bg-[#0e142a] p-3.5 rounded-xl border border-[#1e2648]">
-                    {displayScore > 0
-                      ? `Layer 3 Narration for ${competencyName} (Score: ${displayScore}/100): Your capability score reflects ${displaySkills.length} extracted skill nodes (${displaySkills.map((s) => s.skillName).slice(0, 3).join(", ")}) backed by ${userEvidenceItems.length} evidence source${userEvidenceItems.length !== 1 ? "s" : ""}.`
-                      : "No evidence uploaded yet. Upload a PDF resume to trigger Layer 3 Claude AI narration for this competency."}
-                  </p>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Card 2: RECOMMENDATIONS TO IMPROVE */}
-        <div className="lg:col-span-6 p-6 rounded-2xl bg-[#0b1022] border border-[#1b2345] flex flex-col justify-between">
+        {/* Card: RECOMMENDATIONS TO IMPROVE */}
+        <div className="lg:col-span-12 p-6 rounded-2xl bg-[#0b1022] border border-[#1b2345] flex flex-col justify-between">
           <div>
             <div className="flex items-center gap-2 mb-4 text-xs font-extrabold text-slate-300 uppercase tracking-wider">
               <Sparkles className="w-4 h-4 text-violet-400" />
@@ -601,7 +642,18 @@ export function CompetencyDetail({
                             </span>
                           </td>
                           <td className="py-3">
-                            <span className="text-emerald-400 font-bold text-[10px]">✓ {rec.status}</span>
+                            <span className={`font-bold text-[10px] ${
+                              rec.status === "COMPLETED"
+                                ? "text-emerald-400"
+                                : rec.status === "PROCESSING"
+                                ? "text-amber-400 animate-pulse"
+                                : rec.status === "FAILED"
+                                ? "text-rose-400"
+                                : "text-slate-400"
+                            }`}>
+                              {rec.status === "COMPLETED" ? "✓ " : rec.status === "PROCESSING" ? "⟳ " : rec.status === "FAILED" ? "✕ " : "• "}
+                              {rec.status}
+                            </span>
                           </td>
                           <td className="py-3 text-right text-slate-400" suppressHydrationWarning>
                             {new Date(rec.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
@@ -669,10 +721,10 @@ export function CompetencyDetail({
 
               <div className="p-3 bg-[#0e142a] rounded-xl border border-[#1e2648] space-y-1">
                 <div className="font-bold text-emerald-300 flex items-center gap-1.5">
-                  <span>Layer 3: Claude Narration</span>
+                  <span>Layer 3: AI Narration</span>
                 </div>
                 <p className="text-[11px] text-slate-400 leading-snug">
-                  Claude LLM receives pre-computed JSON metrics and narrates the result without altering numerical scores.
+                  Gemini LLM receives pre-computed JSON metrics and narrates the result without altering numerical scores.
                 </p>
               </div>
             </div>

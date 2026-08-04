@@ -21,12 +21,17 @@ export function SignUpForm() {
     setError(null);
 
     const formData = new FormData(e.currentTarget);
+    const email = (formData.get("email") as string).toLowerCase().trim();
+    const password = formData.get("password") as string;
+    const name = formData.get("name") as string;
+    const orgName = formData.get("orgName") as string | undefined;
+
     const data = {
-      email: formData.get("email") as string,
-      password: formData.get("password") as string,
-      name: formData.get("name") as string,
-      mode: mode,
-      orgName: formData.get("orgName") as string | undefined,
+      email,
+      password,
+      name,
+      mode,
+      orgName,
     };
 
     try {
@@ -49,23 +54,40 @@ export function SignUpForm() {
       }
 
       // Automatically sign in after registration
-      const signInRes = await signIn("credentials", {
-        email: data.email,
-        password: data.password,
-        redirect: false,
-      });
+      let signInRes: any;
+      try {
+        signInRes = await signIn("credentials", {
+          email,
+          password,
+          redirect: false,
+        });
+      } catch (signInErr: any) {
+        // NextAuth v5 might throw on credentials or redirect
+        signInRes = { error: signInErr?.message || "signIn_exception" };
+      }
 
       if (signInRes?.error) {
-        setError("Account created, but auto-login failed.");
-        setIsLoading(false);
-      } else {
-        router.push("/dashboard");
-        router.refresh();
+        // Fallback retry if token generation in backend had a millisecond race
+        await new Promise((r) => setTimeout(r, 300));
+        const retryRes = await signIn("credentials", {
+          email,
+          password,
+          redirect: false,
+        }).catch(() => null);
+
+        if (!retryRes || (retryRes as any).error) {
+          setError("Account created successfully. Please sign in with your credentials.");
+          setIsLoading(false);
+          return;
+        }
       }
+
+      window.location.href = "/dashboard";
     } catch (err: any) {
       setError(err.message || "An unexpected error occurred");
       setIsLoading(false);
     }
+
   }
 
   return (

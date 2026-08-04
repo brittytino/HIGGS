@@ -20,7 +20,9 @@
     "paths": {
       "@higgs/types": ["../../packages/types/src"],
       "@higgs/database": ["../../packages/database/src"],
-      "@higgs/graph": ["../../packages/graph/src"]
+      "@higgs/graph": ["../../packages/graph/src"],
+      "@higgs/ai-client": ["./src/ai-client"]
     }
+
   }
 }

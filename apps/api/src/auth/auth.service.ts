@@ -22,8 +22,9 @@ export class AuthService {
   // ─── Register ─────────────────────────────────────────────────────────────
 
   async register(dto: RegisterDto) {
+    const email = dto.email.toLowerCase().trim();
     const existing = await prisma.user.findUnique({
-      where: { email: dto.email },
+      where: { email },
     });
 
     if (existing) {
@@ -46,7 +47,7 @@ export class AuthService {
 
     const user = await prisma.user.create({
       data: {
-        email: dto.email,
+        email,
         name: dto.name,
         passwordHash,
         mode: dto.mode,
@@ -63,7 +64,11 @@ export class AuthService {
     });
 
     // Create Person node in the knowledge graph
-    await upsertPerson({ userId: user.id, mode: user.mode });
+    try {
+      await upsertPerson({ userId: user.id, mode: user.mode });
+    } catch {
+      // Non-fatal graph synchronization
+    }
 
     // Audit log
     await prisma.auditLog.create({
@@ -77,7 +82,8 @@ export class AuthService {
   // ─── Login ────────────────────────────────────────────────────────────────
 
   async login(dto: LoginDto) {
-    const user = await prisma.user.findUnique({ where: { email: dto.email } });
+    const email = dto.email.toLowerCase().trim();
+    const user = await prisma.user.findUnique({ where: { email } });
 
     if (!user || !user.passwordHash) {
       throw new UnauthorizedException("Invalid credentials");
@@ -87,6 +93,7 @@ export class AuthService {
     if (!isValidPassword) {
       throw new UnauthorizedException("Invalid credentials");
     }
+
 
     const tokens = await this.generateTokens(user.id, user.email, user.mode);
 

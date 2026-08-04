@@ -19,8 +19,12 @@ class Settings(BaseSettings):
     CLOUDINARY_API_KEY: str = ""
     CLOUDINARY_API_SECRET: str = ""
 
-    # Anthropic — Claude API for Layer 3 narration
+    # Google Gemini API for Layer 3 narration & recommendations
+    GEMINI_API_KEY: str = ""
+    GOOGLE_API_KEY: str = ""
+    GEMINI_MODEL: str = "gemini-1.5-flash"
     ANTHROPIC_API_KEY: str = ""
+
 
     # STUB_ML flag kept for backward compat but no longer drives model loading
     STUB_ML: bool = False

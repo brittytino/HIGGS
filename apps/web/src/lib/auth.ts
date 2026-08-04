@@ -22,13 +22,13 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         if (!credentials?.email || !credentials?.password) return null;
 
         try {
+          const email = String(credentials.email).toLowerCase().trim();
+          const password = String(credentials.password);
+
           const res = await fetch(`${API_URL}/api/v1/auth/login`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              email: credentials.email,
-              password: credentials.password,
-            }),
+            body: JSON.stringify({ email, password }),
           });
 
           if (!res.ok) return null;
@@ -46,6 +46,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           return null;
         }
       },
+
     }),
   ],
   callbacks: {

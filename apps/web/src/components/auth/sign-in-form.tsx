@@ -18,27 +18,32 @@ export function SignInForm() {
     setError(null);
 
     const formData = new FormData(e.currentTarget);
-    const email = formData.get("email") as string;
+    const email = (formData.get("email") as string).toLowerCase().trim();
     const password = formData.get("password") as string;
 
     try {
-      const res = await signIn("credentials", {
-        email,
-        password,
-        redirect: false,
-      });
+      let res: any;
+      try {
+        res = await signIn("credentials", {
+          email,
+          password,
+          redirect: false,
+        });
+      } catch (signInErr: any) {
+        res = { error: signInErr?.message || "invalid_credentials" };
+      }
 
       if (res?.error) {
         setError("Invalid email or password");
         setIsLoading(false);
       } else {
-        router.push("/dashboard");
-        router.refresh();
+        window.location.href = "/dashboard";
       }
     } catch (err) {
       setError("An unexpected error occurred");
       setIsLoading(false);
     }
+
   }
 
   return (

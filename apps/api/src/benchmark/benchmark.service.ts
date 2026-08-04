@@ -20,7 +20,9 @@ export interface BenchmarkComparisonResult {
   benchmarkVersion: number;
   comparedAt: Date;
   narrative: string | null;
+  recommendations?: Record<string, unknown> | null;
 }
+
 
 @Injectable()
 export class BenchmarkService {
@@ -97,10 +99,46 @@ export class BenchmarkService {
       }, 0) * 100
     );
 
-    // 5. Request narrative from AI service (LLM narration layer)
+    // 5. Request narrative & Gemini recommendations from AI service (Layer 3 — Gemini API)
     let narrative: string | null = null;
+    let recommendations: Record<string, unknown> | null = null;
+
     try {
       const genome = await this.aiClient.getGenome(userId);
+
+      // Fetch user's completed evidence records to collect OCR details for Gemini prompt
+      const evidenceRecords = await prisma.evidenceRecord.findMany({
+        where: { userId, status: "COMPLETED" },
+        select: { sourceType: true, metadata: true },
+        take: 10,
+        orderBy: { createdAt: "desc" },
+      });
+
+      const ocrDetails: string[] = [];
+      for (const ev of evidenceRecords) {
+        const meta = (ev.metadata as Record<string, unknown>) || {};
+        const preview = meta.preview_text || meta.text_content || meta.certName || meta.role;
+        if (preview) {
+          ocrDetails.push(`[Source: ${ev.sourceType}] ${String(preview).slice(0, 400)}`);
+        } else if (meta.skills && Array.isArray(meta.skills)) {
+          const names = meta.skills.map((s: any) => s.skillName).filter(Boolean).join(", ");
+          if (names) {
+            ocrDetails.push(`[Source: ${ev.sourceType} Skills] ${names}`);
+          }
+        }
+      }
+
+      const recResult = await this.aiClient.generateRecommendations({
+        userId,
+        roleCategory,
+        ocr_details: ocrDetails,
+        gaps: enrichedGaps,
+        genome: genome ?? undefined,
+      });
+
+      recommendations = recResult.recommendations ?? null;
+
+      // Also get narrative if available
       if (genome) {
         const response = await fetch(
           `${(this.aiClient as any).aiServiceUrl}/api/v1/narration/benchmark`,
@@ -122,7 +160,7 @@ export class BenchmarkService {
         }
       }
     } catch (err) {
-      this.logger.warn("Narration service unavailable, proceeding without narrative:", err);
+      this.logger.warn("Narration/recommendation service error, proceeding with defaults:", err);
     }
 
     return {
@@ -134,7 +172,9 @@ export class BenchmarkService {
       benchmarkVersion: benchmark.version,
       comparedAt: new Date(),
       narrative,
+      recommendations,
     };
+
   }
 
   // ─── Benchmark Recalculation from Real User Data (§5) ─────────────────────

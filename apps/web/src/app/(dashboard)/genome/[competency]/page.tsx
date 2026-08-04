@@ -1,7 +1,7 @@
 import { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { auth } from "@/lib/auth";
-import { getGenome, getCompetencyNarration, getEvidence, compareBenchmark, type Competency } from "@/lib/api";
+import { getGenome, getCompetencyNarration, getEvidence, compareBenchmark, type Competency, type GenomeData } from "@/lib/api";
 import { CompetencyDetail } from "@/components/genome/competency-detail";
 
 interface Props {
@@ -55,14 +55,14 @@ export default async function CompetencyDetailPage({ params }: Props) {
   const competency: Competency | null =
     genome?.competencies?.find(
       (c: Competency) =>
-        c.competencyName === competencyKey ||
-        c.competencyName.toLowerCase() === competencyKey.toLowerCase()
+        c?.competencyName === competencyKey ||
+        c?.competencyName?.toLowerCase() === competencyKey.toLowerCase()
     ) ?? null;
 
   // Extract the gap for this specific competency from benchmark data
   const gapData =
     benchmarkData?.gaps?.find(
-      (g) => g.competencyName.toLowerCase() === competencyKey.toLowerCase()
+      (g) => g?.competencyName?.toLowerCase() === competencyKey.toLowerCase()
     ) ?? null;
 
   return (
@@ -74,6 +74,7 @@ export default async function CompetencyDetailPage({ params }: Props) {
         narration={narrationResult?.narration}
         evidenceList={evidenceRecords}
         gapData={gapData}
+        graphSkills={(genome?.graph as any)?.skills ?? []}
       />
 
     </div>
