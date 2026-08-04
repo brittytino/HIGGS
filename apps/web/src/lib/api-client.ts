@@ -17,7 +17,11 @@ export async function fetchWithAuth(
     headers.set("Content-Type", "application/json");
   }
 
-  const response = await fetch(`${API_URL}${endpoint}`, {
+  const path = endpoint.startsWith("/api/v1")
+    ? endpoint
+    : `/api/v1${endpoint.startsWith("/") ? "" : "/"}${endpoint}`;
+
+  const response = await fetch(`${API_URL}${path}`, {
     ...options,
     headers,
   });
