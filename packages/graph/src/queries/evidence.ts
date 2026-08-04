@@ -28,16 +28,20 @@ export async function createEvidenceNode(params: {
   extractedFeatures?: Record<string, unknown>;
 }): Promise<EvidenceGraphNode> {
   const cypher = `
-    MATCH (p:Person {userId: $userId})
-    CREATE (e:EvidenceNode {
-      id:                 $evidenceRecordId,
-      sourceType:         $sourceType,
-      cloudinaryPublicId: $cloudinaryPublicId,
-      baseConfidence:     $baseConfidence,
-      capturedAt:         datetime(),
-      extractedFeatures:  $extractedFeatures
-    })
-    CREATE (p)-[:HAS_EVIDENCE]->(e)
+    MERGE (p:Person {userId: $userId})
+    MERGE (e:EvidenceNode {id: $evidenceRecordId})
+    ON CREATE SET
+      e.sourceType         = $sourceType,
+      e.cloudinaryPublicId = $cloudinaryPublicId,
+      e.baseConfidence     = $baseConfidence,
+      e.capturedAt         = datetime(),
+      e.extractedFeatures  = $extractedFeatures
+    ON MATCH SET
+      e.sourceType         = $sourceType,
+      e.cloudinaryPublicId = $cloudinaryPublicId,
+      e.baseConfidence     = $baseConfidence,
+      e.extractedFeatures  = $extractedFeatures
+    MERGE (p)-[:HAS_EVIDENCE]->(e)
     RETURN e
   `;
 

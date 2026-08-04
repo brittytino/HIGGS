@@ -7,7 +7,7 @@ export async function fetchWithAuth(
   options: RequestInit = {}
 ) {
   const session = await getSession();
-  const token = (session as any)?.accessToken;
+  const token = (session as any)?.accessToken || (session as any)?.user?.accessToken;
 
   const headers = new Headers(options.headers);
   if (token) {
@@ -25,6 +25,13 @@ export async function fetchWithAuth(
     ...options,
     headers,
   });
+
+  if (response.status === 401) {
+    if (typeof window !== "undefined") {
+      console.warn("[fetchWithAuth] 401 Unauthorized — Session token missing. Redirecting to sign-in...");
+    }
+    throw new Error("API error: Unauthorized. Please sign out and sign in again to refresh your session.");
+  }
 
   if (!response.ok) {
     throw new Error(`API error: ${response.statusText}`);
