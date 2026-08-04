@@ -108,7 +108,7 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
           <span>Secure. Private. AI-Powered.</span>
         </div>
         <div>
-          <span>© 2026 Higgs.Ai. All rights reserved.</span>
+          <span>© 2026 HIGGS. All rights reserved.</span>
         </div>
       </footer>
     </div>

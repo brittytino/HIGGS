@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const resolvedParams = await params;
   const formattedName = slugToDisplayName(resolvedParams.competency);
   return {
-    title: `${formattedName} | Capability Genome | HIGGS.AI`,
+    title: `${formattedName} | Capability Genome | HIGGS`,
   };
 }
 

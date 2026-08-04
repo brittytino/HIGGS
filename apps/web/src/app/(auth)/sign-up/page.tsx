@@ -4,7 +4,7 @@ import { SignUpForm } from "@/components/auth/sign-up-form";
 import { Cpu, ShieldCheck, TrendingUp } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Get Started - Higgs.Ai",
+  title: "Get Started - HIGGS",
   description: "Create your HIGGS capability genome account",
 };
 
@@ -18,7 +18,7 @@ export default function SignUpPage() {
         <div className="flex items-center gap-4">
           <Image
             src="/logo.png"
-            alt="HIGGS.AI Logo"
+            alt="HIGGS Logo"
             width={650}
             height={200}
             className="h-16 sm:h-20 w-auto max-w-[320px] object-contain drop-shadow-[0_0_25px_rgba(139,92,246,0.35)]"

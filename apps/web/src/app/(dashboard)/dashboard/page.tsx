@@ -43,7 +43,7 @@ import {
 } from "@/lib/api";
 
 export const metadata: Metadata = {
-  title: "Intelligence Dashboard | HIGGS.AI",
+  title: "Intelligence Dashboard | HIGGS",
 };
 
 // ── Audit event to icon + color mapping ──────────────────────────────────────

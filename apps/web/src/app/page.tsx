@@ -80,7 +80,7 @@ export default function HomePage() {
           <Link href="/" className="flex items-center group">
             <Image
               src="/logo.png"
-              alt="HIGGS.AI Logo"
+              alt="HIGGS Logo"
               width={650}
               height={200}
               className="h-10 sm:h-12 w-auto max-w-[200px] object-contain"
@@ -694,7 +694,7 @@ export default function HomePage() {
             <Link href="/" className="inline-block">
               <Image
                 src="/logo.png"
-                alt="HIGGS.AI Logo"
+                alt="HIGGS Logo"
                 width={650}
                 height={200}
                 className="h-10 w-auto max-w-[180px] object-contain"

@@ -5,7 +5,7 @@ import { getGenome } from "@/lib/api";
 import { GenomeDashboard } from "@/components/genome/genome-dashboard";
 
 export const metadata: Metadata = {
-  title: "Capability Genome | HIGGS.AI",
+  title: "Capability Genome | HIGGS",
 };
 
 export default async function GenomePage() {

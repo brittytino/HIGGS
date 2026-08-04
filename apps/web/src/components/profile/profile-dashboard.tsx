@@ -519,7 +519,7 @@ export function ProfileDashboard({ sessionUser }: { sessionUser?: any }) {
                   </div>
                   <div>
                     <div className="font-bold text-slate-200">Early Starter</div>
-                    <div className="text-[10px] text-slate-400">Joined Higgs.Ai community</div>
+                    <div className="text-[10px] text-slate-400">Joined HIGGS community</div>
                   </div>
                 </div>
                 <span className="text-[10px] text-slate-500">Jan 15, 2024</span>

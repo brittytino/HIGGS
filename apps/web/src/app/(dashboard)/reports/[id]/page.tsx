@@ -13,7 +13,7 @@ interface Props {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const resolvedParams = await params;
   return {
-    title: `Complete Capability Report (${resolvedParams.id}) | HIGGS.AI`,
+    title: `Complete Capability Report (${resolvedParams.id}) | HIGGS`,
   };
 }
 

@@ -5,7 +5,7 @@ import { getBenchmarkRoles, getGenome } from "@/lib/api";
 import { BenchmarkDashboard } from "@/components/benchmark/benchmark-dashboard";
 
 export const metadata: Metadata = {
-  title: "Benchmark Compare | HIGGS.AI",
+  title: "Benchmark Compare | HIGGS",
 };
 
 export default async function BenchmarkPage() {

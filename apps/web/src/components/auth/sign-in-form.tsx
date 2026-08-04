@@ -49,7 +49,7 @@ export function SignInForm() {
           Welcome back
         </h1>
         <p className="text-sm text-slate-400">
-          Login to continue to your Higgs.Ai account
+          Login to continue to your HIGGS account
         </p>
       </div>
 

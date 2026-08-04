@@ -23,7 +23,7 @@ export default async function DashboardLayout({
           <Link href="/dashboard" className="flex items-center px-1 py-1 group">
             <Image
               src="/logo.png"
-              alt="HIGGS.AI"
+              alt="HIGGS"
               width={650}
               height={200}
               className="h-14 w-auto max-w-[210px] object-contain transition-transform duration-200 group-hover:scale-105"

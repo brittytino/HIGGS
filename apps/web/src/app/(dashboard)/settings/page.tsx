@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth";
 import { SettingsDashboard } from "@/components/settings/settings-dashboard";
 
 export const metadata: Metadata = {
-  title: "Settings | HIGGS.AI",
+  title: "Settings | HIGGS",
 };
 
 export default async function SettingsPage() {

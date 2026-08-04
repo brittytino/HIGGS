@@ -3,7 +3,7 @@ import { auth } from "@/lib/auth";
 import { ProfileDashboard } from "@/components/profile/profile-dashboard";
 
 export const metadata: Metadata = {
-  title: "Profile | HIGGS.AI",
+  title: "Profile | HIGGS",
 };
 
 export default async function ProfilePage() {

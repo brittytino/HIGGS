@@ -4,8 +4,8 @@ import { SignInForm } from "@/components/auth/sign-in-form";
 import { Cpu, ShieldCheck, TrendingUp } from "lucide-react";
 
 export const metadata: Metadata = {
-  title: "Sign In - Higgs.Ai",
-  description: "Login to continue to your Higgs.Ai account",
+  title: "Sign In - HIGGS",
+  description: "Login to continue to your HIGGS account",
 };
 
 export default function SignInPage() {
@@ -18,7 +18,7 @@ export default function SignInPage() {
         <div className="flex items-center gap-4">
           <Image
             src="/logo.png"
-            alt="HIGGS.AI Logo"
+            alt="HIGGS Logo"
             width={650}
             height={200}
             className="h-16 sm:h-20 w-auto max-w-[320px] object-contain drop-shadow-[0_0_20px_rgba(139,92,246,0.3)]"

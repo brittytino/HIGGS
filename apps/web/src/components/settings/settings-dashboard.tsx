@@ -263,7 +263,7 @@ export function SettingsDashboard({ sessionUser }: { sessionUser?: any }) {
   };
 
   const [webhookUrl, setWebhookUrl] = useState(
-    "https://api.higgs.ai/v1/webhooks/whk_live_9832749"
+    "https://api.higgs/v1/webhooks/whk_live_9832749"
   );
 
   // ── Preferences State ─────────────────────────────────────────────────────
@@ -1747,7 +1747,7 @@ export function SettingsDashboard({ sessionUser }: { sessionUser?: any }) {
 
       {/* ── Page Footer ───────────────────────────────────────────────────── */}
       <footer className="pt-8 border-t border-[#1b2345] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-        <div>© 2024 Higgs.Ai. All rights reserved.</div>
+        <div>© 2024 HIGGS. All rights reserved.</div>
         <div className="flex items-center gap-4">
           <Link
             href="/privacy"

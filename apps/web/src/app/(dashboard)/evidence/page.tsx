@@ -5,7 +5,7 @@ import { getEvidence, getEvidenceSummary } from "@/lib/api";
 import { EvidenceDashboard } from "@/components/evidence/evidence-dashboard";
 
 export const metadata: Metadata = {
-  title: "Evidence Center | HIGGS.AI",
+  title: "Evidence Center | HIGGS",
 };
 
 export default async function EvidencePage() {

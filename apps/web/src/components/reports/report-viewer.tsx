@@ -673,7 +673,7 @@ export function ReportViewer({
 
       {/* ── Page Footer ───────────────────────────────────────────────────── */}
       <footer className="pt-6 border-t border-[#1b2345] flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-slate-500">
-        <div>© 2024 Higgs.Ai. All rights reserved.</div>
+        <div>© 2024 HIGGS. All rights reserved.</div>
         <div>Empowering Intelligence. Transforming Careers.</div>
       </footer>
     </div>

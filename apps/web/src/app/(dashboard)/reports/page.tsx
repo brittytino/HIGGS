@@ -2,7 +2,7 @@ import { Metadata } from "next";
 import { ReportsDashboard } from "@/components/reports/reports-dashboard";
 
 export const metadata: Metadata = {
-  title: "Reports | HIGGS.AI",
+  title: "Reports | HIGGS",
 };
 
 export default function ReportsPage() {
