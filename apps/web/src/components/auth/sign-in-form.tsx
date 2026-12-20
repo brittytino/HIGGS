@@ -159,7 +159,7 @@ export function SignInForm() {
 
       {/* Footer Text */}
       <div className="mt-8 text-center text-xs text-slate-400">
-        Don't have an account?{" "}
+        Don&apos;t have an account?{" "}
         <Link
           href="/sign-up"
           className="text-purple-400 hover:text-purple-300 font-medium transition-colors ml-1"

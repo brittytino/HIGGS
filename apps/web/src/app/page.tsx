@@ -333,7 +333,7 @@ export default function HomePage() {
         </div>
 
         <p className="text-center text-xs text-slate-400 mt-12 max-w-2xl mx-auto font-mono">
-          Every interaction strengthens the intelligence model and continuously updates the individual's workforce capability profile.
+          Every interaction strengthens the intelligence model and continuously updates the individual&apos;s workforce capability profile.
         </p>
       </section>
 

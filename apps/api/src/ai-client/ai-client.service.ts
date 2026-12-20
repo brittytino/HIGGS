@@ -1,5 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { ConfigService } from "@nestjs/config";
+import { matchCertToOntology, buildCertSkills } from "../evidence/cert-ontology";
 
 export interface ExtractionResult {
   baseConfidence: number;
@@ -140,7 +141,6 @@ export class AiClientService {
   private stubExtraction(sourceType: string, metadata?: Record<string, unknown>): ExtractionResult {
     // For CERTIFICATION: use the real cert ontology map
     if (sourceType === "CERTIFICATION" && metadata) {
-      const { matchCertToOntology, buildCertSkills } = require("../evidence/cert-ontology");
       const certName = String(metadata.original_filename ?? metadata.certName ?? "");
       const match = matchCertToOntology(certName);
       if (match) {
