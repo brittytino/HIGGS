@@ -31,7 +31,11 @@ export function EvidenceDonut({
   const strokeWidth = 14;
   const circumference = 2 * Math.PI * radius;
 
-  let accumulatedPercent = 0;
+  // Start offset of each segment, computed up front so render stays pure.
+  const startPercents = data.reduce<number[]>((acc, item, i) => {
+    acc.push(i === 0 ? 0 : acc[i - 1] + data[i - 1].count / total);
+    return acc;
+  }, []);
 
   if (compact || !showLegend) {
     return (
@@ -48,8 +52,7 @@ export function EvidenceDonut({
           {data.map((item, idx) => {
             const percent = item.count / total;
             const strokeDasharray = `${percent * circumference} ${circumference}`;
-            const strokeDashoffset = -accumulatedPercent * circumference;
-            accumulatedPercent += percent;
+            const strokeDashoffset = -startPercents[idx] * circumference;
 
             return (
               <circle
@@ -94,8 +97,7 @@ export function EvidenceDonut({
           {data.map((item, idx) => {
             const percent = item.count / total;
             const strokeDasharray = `${percent * circumference} ${circumference}`;
-            const strokeDashoffset = -accumulatedPercent * circumference;
-            accumulatedPercent += percent;
+            const strokeDashoffset = -startPercents[idx] * circumference;
 
             return (
               <circle

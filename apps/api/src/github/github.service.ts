@@ -231,7 +231,7 @@ export class GitHubService {
     });
     const topRepos = await statsRes.json() as Array<{ full_name: string }>;
 
-    let allCommitMessages: string[] = [];
+    const allCommitMessages: string[] = [];
     let totalCommits = 0;
     const weekActivity: number[] = [];
 

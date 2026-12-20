@@ -150,7 +150,7 @@ export function ReportsDashboard() {
   const handleDownloadReport = (e: React.MouseEvent, reportId: string) => {
     e.preventDefault();
     e.stopPropagation();
-    window.location.href = `/reports/${reportId}?download=true`;
+    window.location.assign(`/reports/${reportId}?download=true`);
   };
 
   return (
